@@ -1,0 +1,2 @@
+{ "name": "FinanceFly", "short_name": "FinanceFly", "start_url": "/", "display": "standalone", "dir": "rtl", "lang": "fa",
+  "background_color": "#f5f6fb", "theme_color": "#4f46e5", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

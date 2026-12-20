@@ -1,0 +1,30 @@
+{
+  "name": "financefly",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FinanceFly — حسابداری شخصی برای قراردادهای IT، خرید و فروش و تسهیم با شرکا",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "npm run dev:server & npm run dev:client",
+    "dev:server": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "dev:client": "vite --config client/vite.config.js",
+    "build": "vite build --config client/vite.config.js",
+    "start": "node --disable-warning=ExperimentalWarning server/index.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "jalaali-js": "^2.0.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "vazirmatn": "^33.0.3",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,11 @@
+services:
+  financefly:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # پشت HTTPS (مثلاً nginx با گواهی SSL) مقدار را true کنید
+      - COOKIE_SECURE=false
+    volumes:
+      - ./data:/app/data
