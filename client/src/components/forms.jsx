@@ -158,6 +158,19 @@ export function ContractModal({ contract, partyId, onClose }) {
   const [busy, run] = useSubmit(onClose);
   const sum = v.shares.reduce((s, x) => s + Number(x.percent || 0), 0);
   const setShare = (i, k, val) => set('shares', v.shares.map((s, idx) => (idx === i ? { ...s, [k]: val } : s)));
+  const round4 = (x) => Math.round(x * 1e8) / 1e8; // high precision so typed amounts stay exact
+  // set a share's percent; with exactly two partners the other one gets the remainder
+  const setPercent = (i, pct) => set('shares', v.shares.map((s, idx) => {
+    if (idx === i) return { ...s, percent: pct };
+    if (v.shares.length === 2 && pct !== '') return { ...s, percent: round4(Math.max(0, 100 - Number(pct))) };
+    return s;
+  }));
+  // amount typed by hand -> percent is calculated from the contract amount
+  const setShareAmount = (i, amt) => {
+    const total = Number(v.amount || 0);
+    if (!total) return;
+    setPercent(i, amt === '' ? 0 : round4((Math.min(Number(amt), total) / total) * 100));
+  };
   const equalize = () => {
     const n = v.shares.length;
     if (!n) return;
@@ -210,8 +223,11 @@ export function ContractModal({ contract, partyId, onClose }) {
                 <div className="share-row" key={i}>
                   <span className="share-dot" style={{ background: p?.color || '#94a3b8' }} />
                   <div className="grow"><PartnerSelect value={s.partner_id} onChange={(x) => setShare(i, 'partner_id', x)} /></div>
-                  <div className="pct"><input className="input ltr" type="number" step="0.01" min="0" max="100" value={s.percent} onChange={(e) => setShare(i, 'percent', e.target.value)} /><span>٪</span></div>
-                  <span className="share-amt">{fmtMoney((amount * Number(s.percent || 0)) / 100)}</span>
+                  <div className="pct"><input className="input ltr" type="number" step="0.01" min="0" max="100" value={typeof s.percent === 'number' ? +s.percent.toFixed(2) : s.percent} onChange={(e) => setPercent(i, e.target.value)} /><span>٪</span></div>
+                  <div className="share-amt" title={amount ? 'مبلغ را وارد کنید تا درصد خودکار حساب شود' : 'اول مبلغ قرارداد را وارد کنید'}>
+                    <MoneyInput value={amount ? Math.round((amount * Number(s.percent || 0)) / 100) : ''} onChange={(x) => setShareAmount(i, x)}
+                      showWords={false} disabled={!amount} placeholder="مبلغ سهم" />
+                  </div>
                   {v.shares.length > 1 && <button type="button" className="icon-btn" onClick={() => set('shares', v.shares.filter((_, idx) => idx !== i))}><Icon name="trash" size={15} /></button>}
                 </div>
               );

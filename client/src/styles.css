@@ -345,7 +345,9 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .pct { position: relative; width: 96px; flex-shrink: 0; }
 .pct input { padding-inline-end: 26px; text-align: center; }
 .pct span { position: absolute; right: 10px; top: 10px; color: var(--text-3); }
-.share-amt { width: 130px; text-align: end; font-weight: 600; font-size: .85rem; color: var(--text-2); font-feature-settings: 'tnum'; }
+.share-amt { width: 190px; flex-shrink: 0; }
+.share-amt .input { height: 42px; }
+.share-amt .input:disabled { background: var(--surface-2); cursor: not-allowed; }
 .share-bar { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: var(--surface-3); gap: 2px; }
 .share-bar span { display: block; height: 100%; transition: width .3s; }
 .share-sum { font-size: .8rem; font-weight: 700; }
@@ -551,7 +553,9 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
   .hide-sm, .today { display: none !important; }
   .page-head { align-items: stretch; }
   .w-200 { width: 100%; }
-  .share-amt { display: none; }
+  .share-row { flex-wrap: wrap; }
+  .share-row .grow { flex-basis: calc(100% - 70px); }
+  .share-amt { flex: 1; width: auto; }
   .modal-backdrop { padding: 0; align-items: end; }
   .modal { border-radius: 20px 20px 0 0; max-height: 92vh; }
   .paper { padding: 18px; }
