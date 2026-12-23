@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { api } from './api.js';
+import { api, getServer, isNative, setToken } from './api.js';
+import ServerSetup from './pages/ServerSetup.jsx';
 import Icon from './components/Icon.jsx';
 import { Loading, useData } from './components/ui.jsx';
 import { PaymentModal } from './components/forms.jsx';
@@ -34,16 +35,23 @@ const NAV = [
 
 export default function App() {
   const [auth, setAuth] = useState(null);
-  const check = () => api.get('/auth/status').then(setAuth).catch(() => setAuth({ user: null }));
-  useEffect(() => { check(); }, []);
+  const [needServer, setNeedServer] = useState(() => isNative() && !getServer());
+  const [serverErr, setServerErr] = useState('');
+  const check = () => api.get('/auth/status').then((a) => { setAuth(a); setServerErr(''); }).catch((e) => {
+    if (isNative()) { setServerErr(`${e.message} (${getServer()})`); setNeedServer(true); } else setAuth({ user: null });
+  });
+  useEffect(() => { if (!needServer) check(); }, [needServer]);
   useEffect(() => {
     const h = () => setAuth((a) => ({ ...a, user: null }));
     window.addEventListener('ff-unauthorized', h);
     return () => window.removeEventListener('ff-unauthorized', h);
   }, []);
+  if (needServer) return <ServerSetup error={serverErr} onDone={() => { setServerErr(''); setAuth(null); setNeedServer(false); }} />;
   if (!auth) return <div className="boot"><Loading /></div>;
-  if (!auth.user) return <Login needsSetup={auth.needsSetup} businessName={auth.business_name} onDone={check} />;
-  return <Shell user={auth.user} onLogout={() => api.post('/auth/logout').then(check)} />;
+  const changeServer = () => { setToken(null); setNeedServer(true); };
+  if (!auth.user) return <Login needsSetup={auth.needsSetup} businessName={auth.business_name} onDone={check} onChangeServer={isNative() ? changeServer : null} />;
+  const logout = () => api.post('/auth/logout').catch(() => {}).finally(() => { setToken(null); check(); });
+  return <Shell user={auth.user} onLogout={logout} />;
 }
 
 function Shell({ user, onLogout }) {
@@ -56,7 +64,11 @@ function Shell({ user, onLogout }) {
   const loc = useLocation();
   const nav = useNavigate();
   useEffect(() => setMenu(false), [loc.pathname]);
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('ff-theme', theme); }, [theme]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('ff-theme', theme);
+    if (isNative()) import('@capacitor/status-bar').then(({ StatusBar, Style }) => StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light })).catch(() => {});
+  }, [theme]);
   if (settings.data) { window.__currency = settings.data.currency || 'تومان'; document.title = settings.data.business_name || 'FinanceFly'; }
 
   const today = todayIso();

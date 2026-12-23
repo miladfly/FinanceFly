@@ -682,3 +682,23 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .logo-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .logo-preview { width: 72px; height: 72px; border-radius: 16px; border: 1px dashed var(--border-strong); display: grid; place-items: center; background: #fff; overflow: hidden; }
 .logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* ============ iPhone notch / home indicator (app & home-screen web app) ============ */
+.topbar { padding-top: calc(12px + env(safe-area-inset-top)); }
+.sidebar { padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.content { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+.toasts { bottom: calc(24px + env(safe-area-inset-bottom)); }
+.auth-card { padding-top: calc(32px + env(safe-area-inset-top)); }
+@media (max-width: 960px) {
+  .topbar { padding-top: calc(10px + env(safe-area-inset-top)); padding-inline: max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-left)); }
+}
+@media (max-width: 640px) {
+  .modal { padding-bottom: env(safe-area-inset-bottom); }
+  .toasts { left: 12px; right: 12px; }
+}
+/* no text-selection callouts / tap flashes inside the native app feel */
+html { -webkit-tap-highlight-color: transparent; }
+@media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } } /* prevents iOS zoom on focus */
+.server-setup { grid-template-columns: 1fr; background: var(--bg); }
+.setup-logo { border-radius: 18px; box-shadow: 0 12px 30px -12px rgba(79,70,229,.7); }
+.server-chip { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 6px 12px; font-size: .82rem; color: var(--text-2); }

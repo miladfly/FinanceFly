@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, isNative } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Badge, Button, Card, Loading, Money, StatusBadge, refreshAll, useData, useToast } from '../components/ui.jsx';
 import { DeleteInvoiceModal, PaymentModal } from '../components/forms.jsx';
@@ -42,7 +42,7 @@ export default function InvoiceView() {
             <Button variant="soft" icon="refresh" onClick={() => api.post(`/invoices/${id}/restore`).then(() => { refreshAll(); toast('بازگردانی شد'); })}>بازگردانی</Button>
           ) : <>
             {inv.remaining > 0 && <Button variant={isPurchase ? 'soft-red' : 'success'} icon={isPurchase ? 'arrowOut' : 'arrowIn'} onClick={() => setPay(true)}>{isPurchase ? 'ثبت پرداخت' : 'ثبت دریافت'}</Button>}
-            <Button icon="print" onClick={print}>چاپ / ذخیره PDF</Button>
+            {!isNative() && <Button icon="print" onClick={print}>چاپ / ذخیره PDF</Button>}
             <Button variant="soft" icon="edit" onClick={() => nav(`/invoices/${id}/edit`)}>ویرایش</Button>
             <Button variant="soft-red" icon="trash" onClick={() => setDel(true)}>{inv.contract_id ? 'لغو' : 'حذف'}</Button>
           </>}
@@ -52,7 +52,7 @@ export default function InvoiceView() {
       <div className="invoice-layout">
         <div className="paper-wrap">
           <InvoicePaper inv={inv} settings={settings} />
-          <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای فایل PDF، در پنجره چاپ گزینه «Save as PDF» یا «Microsoft Print to PDF» را انتخاب کنید.</p>
+          {isNative() ? <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای چاپ یا PDF این فاکتور، آن را در نسخه وب (کامپیوتر یا Safari) باز کنید.</p> : <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای فایل PDF، در پنجره چاپ گزینه «Save as PDF» یا «Microsoft Print to PDF» را انتخاب کنید.</p>}
         </div>
 
         <aside className="no-print side-stack">

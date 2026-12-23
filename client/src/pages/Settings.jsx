@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../api.js';
+import { api, getServer, isNative } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Button, Card, Field, Input, PageHeader, Textarea, refreshAll, useConfirm, useToast } from '../components/ui.jsx';
 
@@ -70,12 +70,23 @@ export default function Settings() {
           <div className="span-2"><Button type="submit" variant="soft">تغییر رمز</Button></div>
         </form>
       </Card>
-      <Card title="پشتیبان‌گیری" subtitle="به‌طور منظم از اطلاعات خود نسخه پشتیبان بگیرید">
-        <div className="row gap-s wrap">
+      {isNative() && (
+        <Card title="سرور" subtitle="این اپ اطلاعات را از این آدرس می‌گیرد">
+          <div className="row gap-s wrap">
+            <span className="server-chip"><span className="ltr">{getServer()}</span></span>
+            <Button variant="soft" icon="refresh" onClick={async () => {
+              if (!(await confirm({ title: 'تغییر سرور', message: 'از حساب خارج می‌شوید و آدرس سرور جدید را وارد می‌کنید. ادامه می‌دهید؟', ok: 'ادامه' }))) return;
+              localStorage.removeItem('ff-server'); localStorage.removeItem('ff-token'); window.location.reload();
+            }}>تغییر آدرس سرور</Button>
+          </div>
+        </Card>
+      )}
+      <Card title="پشتیبان‌گیری" subtitle={isNative() ? 'دانلود فایل پشتیبان از نسخه وب (کامپیوتر) انجام می‌شود' : 'به‌طور منظم از اطلاعات خود نسخه پشتیبان بگیرید'}>
+        {!isNative() && <div className="row gap-s wrap">
           <a className="btn btn-primary" href="/api/backup" download>دانلود فایل پشتیبان</a>
           <Button variant="soft" icon="upload" onClick={() => file.current?.click()}>بازیابی از فایل</Button>
           <input ref={file} type="file" accept="application/json" hidden onChange={(e) => restore(e.target.files[0])} />
-        </div>
+        </div>}
       </Card>
     </div>
   );

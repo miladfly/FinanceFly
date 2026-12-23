@@ -17,17 +17,21 @@ export function verifyPassword(pw, stored) {
 
 const sign = (data) => crypto.createHmac('sha256', getSetting('secret')).update(data).digest('base64url');
 
+/** Sets the session cookie (web) and returns the same token for the mobile app (Authorization: Bearer). */
 export function issue(res, userId) {
   const payload = Buffer.from(JSON.stringify({ uid: userId, exp: Date.now() + MAX_AGE })).toString('base64url');
-  res.cookie(COOKIE, `${payload}.${sign(payload)}`, {
+  const token = `${payload}.${sign(payload)}`;
+  res.cookie(COOKIE, token, {
     httpOnly: true, sameSite: 'lax', maxAge: MAX_AGE,
     secure: process.env.COOKIE_SECURE === 'true',
   });
+  return token;
 }
 export function clear(res) { res.clearCookie(COOKIE); }
 
 export function currentUser(req) {
-  const tok = req.cookies?.[COOKIE];
+  const auth = req.headers.authorization || '';
+  const tok = auth.startsWith('Bearer ') ? auth.slice(7).trim() : req.cookies?.[COOKIE];
   if (!tok) return null;
   const [payload, sig] = tok.split('.');
   if (!payload || !sig) return null;

@@ -19,6 +19,22 @@ app.use((req, res, next) => {
   next();
 });
 
+// CORS for the iOS app (its pages are served from capacitor://localhost and call this server)
+const ALLOWED_ORIGINS = new Set(['capacitor://localhost', 'ionic://localhost', 'http://localhost', 'https://localhost',
+  ...String(process.env.CORS_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean)]);
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
 app.use('/api', api);
 
 const dist = path.resolve(__dirname, '../client/dist');

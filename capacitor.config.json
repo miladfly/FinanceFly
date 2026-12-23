@@ -1,0 +1,12 @@
+{
+  "appId": "com.financefly.app",
+  "appName": "FinanceFly",
+  "webDir": "client/dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f4f5fb"
+  },
+  "plugins": {
+    "StatusBar": { "overlaysWebView": true, "style": "DEFAULT" }
+  }
+}

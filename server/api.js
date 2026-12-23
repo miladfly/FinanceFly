@@ -37,8 +37,8 @@ api.post('/auth/setup', wrap((req, res) => {
   const r = db.prepare('INSERT INTO users(username, password_hash) VALUES (?, ?)').run(str(username), hashPassword(password));
   if (str(owner_name)) db.prepare('UPDATE partners SET name = ? WHERE is_self = 1').run(str(owner_name));
   if (str(business_name)) setSetting('business_name', str(business_name));
-  issue(res, r.lastInsertRowid);
-  return { ok: true };
+  const token = issue(res, r.lastInsertRowid);
+  return { ok: true, token };
 }));
 
 api.post('/auth/login', loginThrottle, wrap((req, res) => {
@@ -46,8 +46,8 @@ api.post('/auth/login', loginThrottle, wrap((req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
   if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new HttpError(401, 'نام کاربری یا رمز عبور اشتباه است');
   resetThrottle(req);
-  issue(res, u.id);
-  return { ok: true };
+  const token = issue(res, u.id);
+  return { ok: true, token };
 }));
 
 api.post('/auth/logout', wrap((req, res) => { clear(res); return { ok: true }; }));

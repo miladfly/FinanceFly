@@ -43,6 +43,10 @@ docker compose up -d --build
 
 لاگ سرور در `data\server.log` ذخیره می‌شود.
 
+## اپ iOS
+
+راهنمای کامل در [IOS.md](IOS.md) است: ساخت اپ با Xcode، تعیین آدرس سرور و راه جایگزین «Add to Home Screen» بدون مک.
+
 ## اجرا بدون Docker
 
 به Node.js نسخه ۲۲.۱۳ یا بالاتر نیاز است (از SQLite داخلی Node استفاده می‌شود و پکیج native ندارد).
@@ -59,7 +63,7 @@ npm start
 npm i -g pm2 && pm2 start npm --name financefly -- start && pm2 save
 ```
 
-متغیرهای محیطی: `PORT` (پیش‌فرض 3000)، `DATA_DIR` (پیش‌فرض `./data`)، `COOKIE_SECURE=true` وقتی پشت HTTPS هستید.
+متغیرهای محیطی: `PORT` (پیش‌فرض 3000)، `DATA_DIR` (پیش‌فرض `./data`)، `COOKIE_SECURE=true` وقتی پشت HTTPS هستید، و `CORS_ORIGINS` اگر لازم بود مبدأ دیگری علاوه بر اپ iOS به API وصل شود.
 
 ## انتشار روی اینترنت
 

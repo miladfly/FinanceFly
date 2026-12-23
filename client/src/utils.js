@@ -100,6 +100,11 @@ export function exportCsv(filename, columns, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const csv = [columns.map((c) => esc(c.label)).join(','), ...rows.map((r) => columns.map((c) => esc(c.value(r))).join(','))].join('\n');
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'text/csv' }) : null;
+  if (window.Capacitor?.isNativePlatform?.() && file && navigator.canShare?.({ files: [file] })) {
+    navigator.share({ files: [file], title: filename }).catch(() => {});
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;

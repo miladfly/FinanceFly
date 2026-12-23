@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { api } from '../api.js';
+import { api, getServer } from '../api.js';
 import { Button, Field, Input } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
-export default function Login({ needsSetup, businessName, onDone }) {
+export default function Login({ needsSetup, businessName, onDone, onChangeServer }) {
   const [v, setV] = useState({ username: '', password: '', owner_name: '', business_name: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,6 +40,10 @@ export default function Login({ needsSetup, businessName, onDone }) {
         <Field label="رمز عبور"><Input className="input ltr" type="password" value={v.password} onChange={set('password')} autoComplete={needsSetup ? 'new-password' : 'current-password'} required /></Field>
         {err && <div className="alert-box"><Icon name="alert" size={16} /> {err}</div>}
         <Button type="submit" loading={busy} className="block">{needsSetup ? 'ساخت حساب و ورود' : 'ورود'}</Button>
+        {onChangeServer && (
+          <div className="server-chip"><Icon name="building" size={15} /><span className="ltr">{getServer()}</span>
+            <button type="button" className="link-btn" onClick={onChangeServer}>تغییر سرور</button></div>
+        )}
       </form>
     </div>
   );
