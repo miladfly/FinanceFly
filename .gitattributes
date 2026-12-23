@@ -1,0 +1,4 @@
+windows/*.bat eol=crlf
+windows/*.ps1 eol=crlf
+windows/*.vbs eol=crlf
+windows/*.ico binary
