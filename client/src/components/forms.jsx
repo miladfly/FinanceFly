@@ -335,3 +335,46 @@ export function SettlementModal({ from, to, amount, onClose }) {
     </Modal>
   );
 }
+
+// ---------------- Delete invoice ----------------
+export function DeleteInvoiceModal({ invoice, onClose, onDone }) {
+  const toast = useToast();
+  const [detail, setDetail] = useState(null);
+  const [withPayments, setWithPayments] = useState(true);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get(`/invoices/${invoice.id}`).then(setDetail).catch(() => setDetail({ payments: [] })); }, [invoice.id]);
+  const isContract = !!invoice.contract_id;
+  const linked = (detail?.payments || []).filter((p) => p.invoice_id === invoice.id);
+  const linkedSum = linked.reduce((s, p) => s + p.amount, 0);
+  const go = async () => {
+    setBusy(true);
+    try {
+      await api.del(`/invoices/${invoice.id}${!isContract && withPayments && linked.length ? '?with_payments=1' : ''}`);
+      toast(isContract ? 'صورتحساب لغو شد' : 'فاکتور حذف شد');
+      refreshAll();
+      onDone?.();
+      onClose();
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal size="sm" title={isContract ? 'لغو صورتحساب قرارداد' : `حذف فاکتور ${invoice.number || ''}`} onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>انصراف</Button><Button variant="danger" icon="trash" loading={busy || !detail} onClick={go}>{isContract ? 'لغو کن' : 'حذف کن'}</Button></>}>
+      {isContract ? (
+        <p className="confirm-text">این صورتحساب لغو می‌شود و دیگر در بدهی مشتری حساب نمی‌شود. بعداً از صفحه فاکتور قابل بازگردانی است.</p>
+      ) : (
+        <div className="form-grid one">
+          <p className="confirm-text">فاکتور {invoice.number} ({invoice.party_name || detail?.party?.name}) به مبلغ <b>{fmtMoney(invoice.total)}</b> برای همیشه حذف می‌شود.</p>
+          {linked.length > 0 && (
+            <div className="sub-panel">
+              <label className="check strong">
+                <input type="checkbox" checked={withPayments} onChange={(e) => setWithPayments(e.target.checked)} />
+                {linked.length} {invoice.kind === 'purchase' ? 'پرداخت' : 'دریافت'} ثبت‌شده برای این فاکتور ({fmtMoney(linkedSum)}) هم حذف شود
+              </label>
+              <p className="muted small">{withPayments ? 'پیشنهادی: وقتی فاکتور اشتباه ثبت شده و پولی هم جابه‌جا نشده.' : 'پرداخت‌ها می‌مانند و به‌عنوان مانده به‌نفع طرف حساب (علی‌الحساب) حساب می‌شوند.'}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}

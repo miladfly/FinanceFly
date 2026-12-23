@@ -2,34 +2,31 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLookups } from '../App.jsx';
-import { Badge, Button, Card, Loading, Money, StatusBadge, refreshAll, useConfirm, useData, useToast } from '../components/ui.jsx';
-import { PaymentModal } from '../components/forms.jsx';
+import { Badge, Button, Card, Loading, Money, StatusBadge, refreshAll, useData, useToast } from '../components/ui.jsx';
+import { DeleteInvoiceModal, PaymentModal } from '../components/forms.jsx';
 import Icon from '../components/Icon.jsx';
-import { KIND_LABEL, METHOD_LABEL, fmtDate, fmtMoney, moneyWords } from '../utils.js';
+import { METHOD_LABEL, fmtDate, fmtDateLong, fmtMoney, moneyWords } from '../utils.js';
 
 const TITLE = { sale: 'فاکتور فروش', purchase: 'فاکتور خرید', service: 'صورتحساب خدمات' };
+const EN = { sale: 'SALES INVOICE', purchase: 'PURCHASE INVOICE', service: 'SERVICE INVOICE' };
 
 export default function InvoiceView() {
   const { id } = useParams();
   const { data: inv, reload } = useData(`/invoices/${id}`);
   const { settings } = useLookups();
   const [pay, setPay] = useState(false);
-  const confirm = useConfirm();
+  const [del, setDel] = useState(false);
   const toast = useToast();
   const nav = useNavigate();
   if (!inv) return <Loading />;
   const isPurchase = inv.kind === 'purchase';
-  const tax = inv.total - (inv.subtotal - inv.discount);
   const cost = inv.items.reduce((s, i) => s + i.quantity * i.unit_cost, 0);
 
-  const remove = async () => {
-    const ok = await confirm({ title: inv.contract_id ? 'لغو صورتحساب' : 'حذف فاکتور', danger: true, ok: inv.contract_id ? 'لغو کن' : 'حذف کن',
-      message: inv.contract_id ? 'این صورتحساب قرارداد لغو می‌شود و دیگر در بدهی مشتری حساب نمی‌شود.' : 'فاکتور حذف شود؟ پرداخت‌های مرتبط باقی می‌مانند و به فاکتورهای دیگر تخصیص می‌یابند.' });
-    if (!ok) return;
-    await api.del(`/invoices/${id}`);
-    toast(inv.contract_id ? 'صورتحساب لغو شد' : 'فاکتور حذف شد');
-    refreshAll();
-    if (inv.contract_id) reload(); else nav('/invoices');
+  const print = () => {
+    const old = document.title;
+    document.title = `${TITLE[inv.kind]} ${inv.number || ''} - ${inv.party?.name || ''}`;
+    window.print();
+    setTimeout(() => { document.title = old; }, 500);
   };
 
   return (
@@ -37,7 +34,7 @@ export default function InvoiceView() {
       <div className="page-head no-print">
         <div>
           <Link to="/invoices" className="back"><Icon name="chevronR" size={16} /> فاکتورها</Link>
-          <h1>{TITLE[inv.kind]} {inv.number}</h1>
+          <h1>{TITLE[inv.kind]} <bdi>{inv.number}</bdi></h1>
           <div className="row gap-s"><StatusBadge status={inv.status} />{inv.contract && <Badge tone="violet">{inv.contract.title}</Badge>}</div>
         </div>
         <div className="page-actions">
@@ -45,53 +42,18 @@ export default function InvoiceView() {
             <Button variant="soft" icon="refresh" onClick={() => api.post(`/invoices/${id}/restore`).then(() => { refreshAll(); toast('بازگردانی شد'); })}>بازگردانی</Button>
           ) : <>
             {inv.remaining > 0 && <Button variant={isPurchase ? 'soft-red' : 'success'} icon={isPurchase ? 'arrowOut' : 'arrowIn'} onClick={() => setPay(true)}>{isPurchase ? 'ثبت پرداخت' : 'ثبت دریافت'}</Button>}
-            <Button variant="soft" icon="print" onClick={() => window.print()}>چاپ / PDF</Button>
+            <Button icon="print" onClick={print}>چاپ / ذخیره PDF</Button>
             <Button variant="soft" icon="edit" onClick={() => nav(`/invoices/${id}/edit`)}>ویرایش</Button>
-            <Button variant="ghost" icon="trash" onClick={remove}>{inv.contract_id ? 'لغو' : 'حذف'}</Button>
+            <Button variant="soft-red" icon="trash" onClick={() => setDel(true)}>{inv.contract_id ? 'لغو' : 'حذف'}</Button>
           </>}
         </div>
       </div>
 
       <div className="invoice-layout">
-        <article className="paper">
-          <header className="paper-head">
-            <div>
-              <div className="paper-brand"><img src="/favicon.svg" alt="" width="40" /><div><h2>{settings.business_name || 'FinanceFly'}</h2>
-                <p>{[settings.phone, settings.address].filter(Boolean).join(' · ')}</p>{settings.economic_code && <p>کد اقتصادی: {settings.economic_code}</p>}</div></div>
-            </div>
-            <div className="paper-meta">
-              <h3>{TITLE[inv.kind]}</h3>
-              <div><span>شماره:</span> <b className="mono">{inv.number}</b></div>
-              <div><span>تاریخ:</span> <b>{fmtDate(inv.date)}</b></div>
-              {inv.due_date && <div><span>سررسید:</span> <b>{fmtDate(inv.due_date)}</b></div>}
-            </div>
-          </header>
-          <section className="paper-party">
-            <span>{isPurchase ? 'فروشنده' : 'خریدار'}:</span>
-            <Link to={`/parties/${inv.party_id}`}><b>{inv.party?.name}</b></Link>
-            {inv.party?.national_id && <span>شناسه: {inv.party.national_id}</span>}
-            {inv.party?.phone && <span>تلفن: {inv.party.phone}</span>}
-            {inv.party?.address && <span>آدرس: {inv.party.address}</span>}
-          </section>
-          <table className="table paper-table">
-            <thead><tr><th>#</th><th>شرح</th><th className="num">تعداد</th><th className="num">قیمت واحد</th><th className="num">مبلغ</th></tr></thead>
-            <tbody>
-              {inv.items.map((it, i) => (
-                <tr key={it.id}><td>{i + 1}</td><td>{it.description}</td><td className="num">{it.quantity}</td><td className="num">{fmtMoney(it.unit_price)}</td><td className="num">{fmtMoney(it.quantity * it.unit_price)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="paper-totals">
-            <div><span>جمع</span><b>{fmtMoney(inv.subtotal)}</b></div>
-            {inv.discount > 0 && <div><span>تخفیف</span><b>{fmtMoney(inv.discount)}</b></div>}
-            {tax > 0 && <div><span>مالیات ({inv.tax_percent}٪)</span><b>{fmtMoney(tax)}</b></div>}
-            <div className="grand"><span>مبلغ کل ({settings.currency || 'تومان'})</span><b>{fmtMoney(inv.total)}</b></div>
-            <div className="words">{moneyWords(inv.total)} {settings.currency || 'تومان'}</div>
-          </div>
-          {inv.notes && <p className="paper-notes">{inv.notes}</p>}
-          {settings.invoice_footer && <p className="paper-footer">{settings.invoice_footer}</p>}
-          <div className="signs"><div>امضای فروشنده</div><div>امضای خریدار</div></div>
-        </article>
+        <div className="paper-wrap">
+          <InvoicePaper inv={inv} settings={settings} />
+          <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای فایل PDF، در پنجره چاپ گزینه «Save as PDF» یا «Microsoft Print to PDF» را انتخاب کنید.</p>
+        </div>
 
         <aside className="no-print side-stack">
           <Card title="وضعیت پرداخت" icon="wallet">
@@ -104,30 +66,162 @@ export default function InvoiceView() {
             {inv.payments.length ? (
               <ul className="list compact">
                 {inv.payments.map((p) => (
-                  <li key={p.id}><div className="grow"><strong>{fmtDate(p.date)}</strong><span className="muted small">{METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ''}</span></div><Money value={p.allocated} /></li>
+                  <li key={`${p.id}-${p.allocated}`}><div className="grow"><strong>{fmtDate(p.date)}</strong><span className="muted small">{METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ''}</span></div><Money value={p.allocated} /></li>
                 ))}
               </ul>
             ) : <p className="muted small mt">هنوز پرداختی ثبت نشده.</p>}
           </Card>
           {inv.kind === 'sale' && cost > 0 && (
-            <Card title="سود فروش" icon="trend">
+            <Card title="سود فروش" icon="trend" subtitle="فقط برای شما؛ در چاپ نمایش داده نمی‌شود">
               <div className="pay-summary">
                 <div><span>بهای خرید</span><Money value={cost} /></div>
                 <div><span>سود ناخالص</span><Money value={inv.subtotal - inv.discount - cost} className="pos" /></div>
-                <div><span>حاشیه سود</span><b>{inv.subtotal ? Math.round(((inv.subtotal - inv.discount - cost) / (inv.subtotal - inv.discount)) * 100) : 0}٪</b></div>
+                <div><span>حاشیه سود</span><b>{inv.subtotal - inv.discount ? Math.round(((inv.subtotal - inv.discount - cost) / (inv.subtotal - inv.discount)) * 100) : 0}٪</b></div>
               </div>
             </Card>
           )}
           {inv.kind === 'service' && inv.shares.length > 0 && (
             <Card title="سهم شرکا" icon="handshake" subtitle={inv.receiver_name ? `واریز به حساب: ${inv.receiver_name}` : undefined}>
               <ul className="list compact">
-                {inv.shares.map((s) => <li key={s.partner_id}><div className="grow"><strong>{s.name}</strong><span className="muted small">{s.percent}٪</span></div><Money value={Math.round((inv.total * s.percent) / 100)} /></li>)}
+                {inv.shares.map((s) => <li key={s.partner_id}><div className="grow"><strong>{s.name}</strong><span className="muted small">{+Number(s.percent).toFixed(2)}٪</span></div><Money value={Math.round((inv.total * s.percent) / 100)} /></li>)}
               </ul>
+            </Card>
+          )}
+          {!settings.logo && (
+            <Card title="فاکتور حرفه‌ای‌تر" icon="sparkle">
+              <p className="muted small">در <Link to="/settings" className="link-btn">تنظیمات</Link> لوگو، شعار، شماره کارت/شبا و متن پایین فاکتور را وارد کنید تا روی فاکتور چاپی بیاید.</p>
             </Card>
           )}
         </aside>
       </div>
       {pay && <PaymentModal direction={isPurchase ? 'out' : 'in'} partyId={inv.party_id} invoiceId={inv.id} amount={inv.remaining} partnerId={isPurchase ? undefined : inv.receiver_partner_id} onClose={() => { setPay(false); reload(); }} />}
+      {del && <DeleteInvoiceModal invoice={inv} onClose={() => setDel(false)} onDone={() => (inv.contract_id ? reload() : nav('/invoices'))} />}
+    </div>
+  );
+}
+
+function InvoicePaper({ inv, settings }) {
+  const isPurchase = inv.kind === 'purchase';
+  const cur = settings.currency || 'تومان';
+  const tax = inv.total - (inv.subtotal - inv.discount);
+  const biz = settings.business_name || 'FinanceFly';
+  const me = { title: isPurchase ? 'خریدار' : 'فروشنده', name: biz, lines: [
+    settings.economic_code && ['شناسه / کد اقتصادی', settings.economic_code], settings.phone && ['تلفن', settings.phone],
+    settings.email && ['ایمیل', settings.email], settings.address && ['آدرس', settings.address]].filter(Boolean) };
+  const p = inv.party || {};
+  const them = { title: isPurchase ? 'فروشنده' : 'خریدار', name: p.name, lines: [
+    p.contact_person && ['رابط', p.contact_person], p.national_id && ['شناسه / کد اقتصادی', p.national_id], p.phone && ['تلفن', p.phone],
+    p.email && ['ایمیل', p.email], p.address && ['آدرس', p.address]].filter(Boolean) };
+  const parties = isPurchase ? [them, me] : [me, them];
+  const paidFull = !inv.cancelled && inv.total > 0 && inv.paid >= inv.total;
+
+  return (
+    <article className={`inv inv-${inv.kind}`}>
+      {paidFull && <div className="inv-stamp">پرداخت شد</div>}
+      {inv.cancelled ? <div className="inv-stamp void">لغو شده</div> : null}
+      <header className="inv-top">
+        <div className="inv-brand">
+          {settings.logo ? <img src={settings.logo} alt="" className="inv-logo" /> : <img src="/favicon.svg" alt="" className="inv-logo" />}
+          <div>
+            <h2>{biz}</h2>
+            {settings.tagline && <p>{settings.tagline}</p>}
+            {settings.website && <p className="ltr-inline">{settings.website}</p>}
+          </div>
+        </div>
+        <div className="inv-title">
+          <h1>{TITLE[inv.kind]}</h1>
+          <span>{EN[inv.kind]}</span>
+        </div>
+      </header>
+
+      <section className="inv-meta">
+        <div><span>شماره</span><b><bdi>{inv.number || '—'}</bdi></b></div>
+        <div><span>تاریخ صدور</span><b>{fmtDate(inv.date)}</b><small>{fmtDateLong(inv.date)}</small></div>
+        <div><span>{inv.due_date ? 'مهلت پرداخت' : 'نوع'}</span><b>{inv.due_date ? fmtDate(inv.due_date) : inv.kind === 'service' ? 'خدمات' : 'کالا و خدمات'}</b></div>
+        <div className="accent"><span>مبلغ قابل پرداخت</span><b>{fmtMoney(inv.total)}</b><small>{cur}</small></div>
+      </section>
+
+      <section className="inv-parties">
+        {parties.map((x) => (
+          <div key={x.title} className="inv-party">
+            <span className="inv-label">{x.title}</span>
+            <strong>{x.name || '—'}</strong>
+            {x.lines.map(([k, v]) => <div key={k} className="inv-line"><span>{k}:</span> <bdi>{v}</bdi></div>)}
+          </div>
+        ))}
+      </section>
+
+      <table className="inv-table">
+        <thead><tr><th className="c">ردیف</th><th>شرح کالا / خدمات</th><th className="n">تعداد</th><th className="n">قیمت واحد ({cur})</th><th className="n">مبلغ ({cur})</th></tr></thead>
+        <tbody>
+          {inv.items.map((it, i) => (
+            <tr key={it.id}>
+              <td className="c">{i + 1}</td>
+              <td>{it.description}</td>
+              <td className="n">{+it.quantity}</td>
+              <td className="n">{fmtMoney(it.unit_price)}</td>
+              <td className="n"><b>{fmtMoney(it.quantity * it.unit_price)}</b></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <section className="inv-bottom">
+        <div className="inv-info">
+          {settings.bank_info && (
+            <div className="inv-box">
+              <span className="inv-label">اطلاعات پرداخت</span>
+              <BidiLines text={settings.bank_info} />
+            </div>
+          )}
+          {inv.notes && (
+            <div className="inv-box">
+              <span className="inv-label">توضیحات</span>
+              <BidiLines text={inv.notes} />
+            </div>
+          )}
+          {inv.paid > 0 && !paidFull && (
+            <div className="inv-box">
+              <span className="inv-label">وضعیت پرداخت</span>
+              <div className="inv-line"><span>پرداخت شده:</span> <b>{fmtMoney(inv.paid)}</b> {cur}</div>
+              <div className="inv-line"><span>مانده:</span> <b>{fmtMoney(inv.remaining)}</b> {cur}</div>
+            </div>
+          )}
+        </div>
+        <div className="inv-totals">
+          <div><span>جمع اقلام</span><b>{fmtMoney(inv.subtotal)}</b></div>
+          {inv.discount > 0 && <div><span>تخفیف</span><b>− {fmtMoney(inv.discount)}</b></div>}
+          {tax > 0 && <div><span>مالیات و عوارض ({+inv.tax_percent}٪)</span><b>{fmtMoney(tax)}</b></div>}
+          <div className="grand"><span>مبلغ کل</span><b>{fmtMoney(inv.total)} <small>{cur}</small></b></div>
+          <div className="words">به حروف: {moneyWords(inv.total) || 'صفر'} {cur}</div>
+        </div>
+      </section>
+
+      <section className="inv-signs">
+        <div><span>مهر و امضای فروشنده</span></div>
+        <div><span>امضای خریدار</span></div>
+      </section>
+
+      <footer className="inv-foot">
+        {settings.invoice_footer && <BidiLines text={settings.invoice_footer} />}
+        <div className="inv-foot-line">
+          <span>{biz}</span>
+          {settings.phone && <span><bdi>{settings.phone}</bdi></span>}
+          <span>با سپاس از اعتماد شما</span>
+        </div>
+      </footer>
+    </article>
+  );
+}
+
+// keeps numbers like card numbers / IBAN in the right order inside RTL lines ("label: value")
+function BidiLines({ text }) {
+  return (
+    <div className="bidi-lines">
+      {String(text).split('\n').map((line, i) => {
+        const m = line.match(/^([^:：]*[:：])\s*(.*)$/);
+        return m ? <div key={i}>{m[1]} <bdi dir="auto">{m[2]}</bdi></div> : <div key={i}><bdi dir="auto">{line || '\u00a0'}</bdi></div>;
+      })}
     </div>
   );
 }

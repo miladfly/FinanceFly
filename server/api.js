@@ -64,9 +64,10 @@ api.post('/auth/password', wrap((req) => {
 }));
 
 // ---------- settings ----------
-const SETTING_KEYS = ['business_name', 'currency', 'phone', 'address', 'invoice_footer', 'economic_code'];
+const SETTING_KEYS = ['business_name', 'currency', 'phone', 'address', 'invoice_footer', 'economic_code', 'logo', 'bank_info', 'tagline', 'email', 'website'];
 api.get('/settings', wrap(() => Object.fromEntries(SETTING_KEYS.map((k) => [k, getSetting(k, '')]))));
 api.put('/settings', wrap((req) => {
+  if (req.body.logo && (!String(req.body.logo).startsWith('data:image/') || String(req.body.logo).length > 1_500_000)) bad('فایل لوگو نامعتبر یا خیلی بزرگ است');
   for (const k of SETTING_KEYS) if (k in req.body) setSetting(k, req.body[k] ?? '');
   return { ok: true };
 }));
@@ -368,7 +369,11 @@ api.delete('/invoices/:id', wrap((req) => {
     db.prepare('UPDATE payments SET invoice_id = NULL WHERE invoice_id = ?').run(cur.id);
     return { cancelled: true };
   }
-  db.prepare('DELETE FROM invoices WHERE id = ?').run(cur.id);
+  tx(() => {
+    // optionally remove the payments recorded for this invoice (e.g. "paid now" of a cash sale)
+    if (req.query.with_payments) db.prepare('DELETE FROM payments WHERE invoice_id = ?').run(cur.id);
+    db.prepare('DELETE FROM invoices WHERE id = ?').run(cur.id);
+  });
   return { deleted: true };
 }));
 api.post('/invoices/:id/restore', wrap((req) => { db.prepare('UPDATE invoices SET cancelled = 0 WHERE id = ?').run(req.params.id); return { ok: true }; }));

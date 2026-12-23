@@ -10,6 +10,22 @@ export default function Settings() {
   const toast = useToast();
   const confirm = useConfirm();
   const file = useRef(null);
+  const logoFile = useRef(null);
+  // shrink the logo to max 320px and store it as a data URL
+  const pickLogo = (f) => {
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 320 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      setV((x) => ({ ...x, logo: c.toDataURL('image/png') }));
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => toast('فایل تصویر قابل خواندن نیست', 'error');
+    img.src = URL.createObjectURL(f);
+  };
   useEffect(() => setV(settings), [settings]);
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const save = async (e) => { e.preventDefault(); try { await api.put('/settings', v); toast('تنظیمات ذخیره شد'); reload(); } catch (x) { toast(x.message, 'error'); } };
@@ -24,12 +40,26 @@ export default function Settings() {
       <PageHeader title="تنظیمات" />
       <Card title="اطلاعات کسب‌وکار" subtitle="در سربرگ فاکتورها نمایش داده می‌شود">
         <form className="form-grid" onSubmit={save}>
+          <Field label="لوگو" span={2} hint="بعد از انتخاب، «ذخیره» را بزنید">
+            <div className="logo-pick">
+              <div className="logo-preview">{v.logo ? <img src={v.logo} alt="" /> : <span className="muted small">بدون لوگو</span>}</div>
+              <Button type="button" variant="soft" icon="upload" onClick={() => logoFile.current?.click()}>انتخاب تصویر</Button>
+              {v.logo && <Button type="button" variant="ghost" icon="trash" onClick={() => setV({ ...v, logo: '' })}>حذف</Button>}
+              <input ref={logoFile} type="file" accept="image/*" hidden onChange={(e) => { pickLogo(e.target.files[0]); e.target.value = ''; }} />
+            </div>
+          </Field>
           <Field label="نام کسب‌وکار"><Input value={v.business_name || ''} onChange={set('business_name')} /></Field>
+          <Field label="شعار / زمینه کاری" hint="زیر نام در سربرگ فاکتور"><Input value={v.tagline || ''} onChange={set('tagline')} placeholder="خدمات شبکه، سرور و تجهیزات IT" /></Field>
+          <Field label="ایمیل"><Input className="input ltr" value={v.email || ''} onChange={set('email')} /></Field>
+          <Field label="وب‌سایت"><Input className="input ltr" value={v.website || ''} onChange={set('website')} /></Field>
           <Field label="واحد پول"><Input value={v.currency || ''} onChange={set('currency')} placeholder="تومان" /></Field>
           <Field label="تلفن"><Input className="input ltr" value={v.phone || ''} onChange={set('phone')} /></Field>
           <Field label="کد اقتصادی / شناسه ملی"><Input className="input ltr" value={v.economic_code || ''} onChange={set('economic_code')} /></Field>
           <Field label="آدرس" span={2}><Input value={v.address || ''} onChange={set('address')} /></Field>
-          <Field label="متن پایین فاکتور" span={2} hint="مثلاً شماره کارت یا شرایط گارانتی"><Textarea value={v.invoice_footer || ''} onChange={set('invoice_footer')} /></Field>
+          <Field label="اطلاعات پرداخت" span={2} hint="روی فاکتور در کادر «اطلاعات پرداخت» می‌آید">
+            <Textarea value={v.bank_info || ''} onChange={set('bank_info')} placeholder={'شماره کارت: ...\nشبا: IR...\nبه نام: ...'} />
+          </Field>
+          <Field label="متن پایین فاکتور" span={2} hint="مثلاً شرایط گارانتی یا تشکر"><Textarea value={v.invoice_footer || ''} onChange={set('invoice_footer')} /></Field>
           <div className="span-2"><Button type="submit" icon="check">ذخیره</Button></div>
         </form>
       </Card>

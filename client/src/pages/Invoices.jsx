@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card, Empty, Input, Loading, Money, PageHeader, Select, StatusBadge, Tabs, useData } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import { DeleteInvoiceModal } from '../components/forms.jsx';
 import { KIND_LABEL, STATUS, exportCsv, fmtDate, fmtMoney } from '../utils.js';
 
 export default function Invoices() {
@@ -11,6 +12,7 @@ export default function Invoices() {
   const { data } = useData('/invoices');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
+  const [del, setDel] = useState(null);
   const nav = useNavigate();
   const rows = useMemo(() => (data || []).filter((r) => (kind === 'all' || r.kind === kind) && (!contract || String(r.contract_id) === contract)
     && (!status || (status === 'open' ? r.remaining > 0 && !r.cancelled : status === 'overdue' ? r.status.startsWith('overdue') : r.status === status))
@@ -61,7 +63,9 @@ export default function Invoices() {
                     <td className="num">{r.remaining ? <Money value={r.remaining} currency={false} className="neg" /> : '—'}</td>
                     <td><StatusBadge status={r.status} /></td>
                     <td className="actions" onClick={(e) => e.stopPropagation()}>
+                      <Link className="icon-btn" to={`/invoices/${r.id}`} title="چاپ / مشاهده"><Icon name="print" size={16} /></Link>
                       <Link className="icon-btn" to={`/invoices/${r.id}/edit`} title="ویرایش"><Icon name="edit" size={16} /></Link>
+                      {!r.cancelled && <button className="icon-btn danger" title={r.contract_id ? 'لغو' : 'حذف'} onClick={() => setDel(r)}><Icon name="trash" size={16} /></button>}
                     </td>
                   </tr>
                 ))}
@@ -70,6 +74,7 @@ export default function Invoices() {
           </div>
         ) : <Empty icon="invoice" title="فاکتوری پیدا نشد" text={data.length ? 'فیلترها را تغییر دهید.' : 'اولین فاکتور خود را بسازید.'} />}
       </Card>
+      {del && <DeleteInvoiceModal invoice={del} onClose={() => setDel(null)} />}
     </div>
   );
 }
