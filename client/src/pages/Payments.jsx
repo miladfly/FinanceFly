@@ -24,7 +24,7 @@ export default function Payments() {
   const totalIn = valid.filter((r) => r.direction === 'in').reduce((s, r) => s + r.amount, 0);
   const totalOut = valid.filter((r) => r.direction === 'out').reduce((s, r) => s + r.amount, 0);
   const remove = async (r) => {
-    if (!(await confirm({ title: 'حذف تراکنش', message: 'این تراکنش حذف شود؟', danger: true, ok: 'حذف' }))) return;
+    if (!(await confirm({ title: 'حذف تراکنش', message: r.settlements_count ? 'این تراکنش و تسویه شرکای ثبت‌شده همراه آن حذف شوند؟' : 'این تراکنش حذف شود؟', danger: true, ok: 'حذف' }))) return;
     await api.del(`/payments/${r.id}`); toast('حذف شد'); refreshAll();
   };
   return (
@@ -61,7 +61,7 @@ export default function Payments() {
                     <td><Link to={`/parties/${r.party_id}`}><strong>{r.party_name}</strong></Link>{r.notes && <div className="muted small">{r.notes}</div>}</td>
                     <td className="num"><Money value={r.amount} currency={false} className={r.direction === 'in' ? 'pos' : 'neg'} /></td>
                     <td>{METHOD_LABEL[r.method]}{r.method === 'cheque' && <> <Badge tone={CHEQUE_STATUS[r.cheque_status]?.tone}>{CHEQUE_STATUS[r.cheque_status]?.label}</Badge></>}</td>
-                    <td>{r.partner_name}</td>
+                    <td>{r.partner_name}{r.settlements_count > 0 && <> <Badge tone="violet">تسویه شد</Badge></>}</td>
                     <td>{r.invoice_id ? <Link to={`/invoices/${r.invoice_id}`} className="mono">{r.invoice_number}</Link> : <span className="muted small">خودکار</span>}</td>
                     <td className="actions">
                       <button className="icon-btn" title="ویرایش" onClick={() => setModal({ payment: r })}><Icon name="edit" size={16} /></button>

@@ -389,16 +389,29 @@ function paymentPayload(b) {
 
 api.get('/payments', wrap((req) => {
   const q = req.query;
-  const rows = db.prepare(`SELECT pay.*, p.name party_name, i.number invoice_number, pr.name partner_name
+  const rows = db.prepare(`SELECT pay.*, p.name party_name, i.number invoice_number, pr.name partner_name,
+    (SELECT COUNT(*) FROM settlements s WHERE s.payment_id = pay.id) settlements_count
     FROM payments pay JOIN parties p ON p.id = pay.party_id LEFT JOIN invoices i ON i.id = pay.invoice_id
     LEFT JOIN partners pr ON pr.id = pay.partner_id ORDER BY pay.date DESC, pay.id DESC`).all();
   return rows.filter((r) => (!q.direction || r.direction === q.direction) && (!q.party_id || r.party_id == q.party_id)
     && (!q.method || r.method === q.method));
 }));
 api.post('/payments', wrap((req) => {
-  const r = db.prepare(`INSERT INTO payments(direction, party_id, invoice_id, amount, date, method, reference, partner_id, cheque_number, cheque_bank, cheque_due_date, cheque_status, notes)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(...paymentPayload(req.body));
-  return { id: Number(r.lastInsertRowid) };
+  const fields = paymentPayload(req.body);
+  const settles = (Array.isArray(req.body.settlements) ? req.body.settlements : [])
+    .map((x) => ({ from: Number(x.from_partner_id), to: Number(x.to_partner_id), amount: int(x.amount) }))
+    .filter((x) => x.from && x.to && x.from !== x.to && x.amount > 0);
+  if (settles.length && fields[0] !== 'in') bad('تسویه همزمان فقط برای دریافتی‌ها است');
+  const id = tx(() => {
+    const r = db.prepare(`INSERT INTO payments(direction, party_id, invoice_id, amount, date, method, reference, partner_id, cheque_number, cheque_bank, cheque_due_date, cheque_status, notes)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(...fields);
+    const pid = Number(r.lastInsertRowid);
+    const party = db.prepare('SELECT name FROM parties WHERE id = ?').get(fields[1])?.name || '';
+    const ins = db.prepare('INSERT INTO settlements(from_partner_id, to_partner_id, amount, date, notes, payment_id) VALUES (?,?,?,?,?,?)');
+    for (const x of settles) ins.run(x.from, x.to, x.amount, fields[4], `سهم از دریافتی ${party}`, pid);
+    return pid;
+  });
+  return { id, settlements: settles.length };
 }));
 api.put('/payments/:id', wrap((req) => {
   db.prepare(`UPDATE payments SET direction=?, party_id=?, invoice_id=?, amount=?, date=?, method=?, reference=?, partner_id=?, cheque_number=?, cheque_bank=?, cheque_due_date=?, cheque_status=?, notes=? WHERE id=?`)

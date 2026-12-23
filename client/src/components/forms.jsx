@@ -93,9 +93,27 @@ export function PaymentModal({ payment, direction = 'in', partyId, invoiceId, am
   useEffect(() => { if (!v.partner_id && self) set('partner_id', self); }, [self]);
   const [busy, run] = useSubmit(onClose);
   const selectedInv = openInvoices.find((i) => i.id === Number(v.invoice_id));
+
+  // ---- settle partner shares together with this receipt ----
+  // the invoice whose shares apply: the chosen one, otherwise the oldest open one (that is where auto-allocation goes first)
+  const shareInv = selectedInv || [...openInvoices].filter((i) => i.remaining > 0).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id))[0];
+  const shares = useMemo(() => { try { return JSON.parse(shareInv?.shares_json || '[]'); } catch { return []; } }, [shareInv?.id]);
+  const holder = Number(v.partner_id);
+  const pname = (id) => partners.find((p) => p.id === Number(id))?.name || '—';
+  const proposed = useMemo(() => {
+    const total = shares.reduce((x, y) => x + Number(y.percent), 0) || 100;
+    return shares.filter((sh) => Number(sh.partner_id) !== holder && Number(sh.percent) > 0)
+      .map((sh) => ({ from_partner_id: holder, to_partner_id: Number(sh.partner_id), amount: Math.round((Number(v.amount || 0) * Number(sh.percent)) / total), percent: sh.percent }));
+  }, [shares, holder, v.amount]);
+  const [settleOn, setSettleOn] = useState(false);
+  const [settleRows, setSettleRows] = useState([]);
+  useEffect(() => { setSettleRows(proposed.map((r) => ({ ...r, on: true }))); }, [proposed]);
+  const canSettle = !payment && v.direction === 'in' && proposed.length > 0;
   const save = (e) => {
     e.preventDefault();
-    run(() => (payment ? api.put(`/payments/${payment.id}`, v) : api.post('/payments', v)), v.direction === 'in' ? 'دریافتی ثبت شد' : 'پرداختی ثبت شد');
+    const body = canSettle && settleOn ? { ...v, settlements: settleRows.filter((r) => r.on && Number(r.amount) > 0) } : v;
+    const msg = v.direction === 'in' ? (body.settlements?.length ? 'دریافتی و تسویه شرکا ثبت شد' : 'دریافتی ثبت شد') : 'پرداختی ثبت شد';
+    run(() => (payment ? api.put(`/payments/${payment.id}`, v) : api.post('/payments', body)), msg);
   };
   const isIn = v.direction === 'in';
   return (
@@ -127,6 +145,33 @@ export function PaymentModal({ payment, direction = 'in', partyId, invoiceId, am
           <PartnerSelect value={v.partner_id} onChange={(x) => set('partner_id', x)} />
         </Field>
         <Field label="شماره پیگیری / مرجع"><Input className="input ltr" {...bind('reference')} /></Field>
+        {canSettle && (
+          <div className={`sub-panel span-2 settle-panel ${settleOn ? 'on' : ''}`}>
+            <label className="check strong">
+              <input type="checkbox" checked={settleOn} onChange={(e) => setSettleOn(e.target.checked)} />
+              <Icon name="swap" size={16} /> تسویه سهم شرکا همزمان ثبت شود
+            </label>
+            {!settleOn && <p className="muted small">پول به حساب {pname(holder)} واریز شده؛ با زدن این تیک، سهم بقیه طبق درصد قرارداد{shareInv?.number ? ` (${shareInv.number})` : ''} همین الان تسویه‌شده ثبت می‌شود.</p>}
+            {settleOn && (
+              <div className="settle-rows">
+                {settleRows.map((r, i) => {
+                  const self = partners.find((p) => p.is_self)?.id;
+                  const label = r.to_partner_id === self ? `${pname(r.from_partner_id)} سهم شما را پرداخت کرد`
+                    : r.from_partner_id === self ? `پرداخت سهم ${pname(r.to_partner_id)}` : `${pname(r.from_partner_id)} سهم ${pname(r.to_partner_id)} را پرداخت کرد`;
+                  return (
+                    <div key={r.to_partner_id} className={`settle-row ${r.on ? '' : 'off'}`}>
+                      <input type="checkbox" checked={r.on} onChange={(e) => setSettleRows(settleRows.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
+                      <div className="grow"><strong>{label}</strong><span className="muted small">{pname(r.from_partner_id)} ← {pname(r.to_partner_id)} · {+Number(r.percent).toFixed(2)}٪</span></div>
+                      <div className="settle-amt"><MoneyInput value={r.amount} showWords={false} disabled={!r.on}
+                        onChange={(x) => setSettleRows(settleRows.map((y, j) => (j === i ? { ...y, amount: x } : y)))} /></div>
+                    </div>
+                  );
+                })}
+                {!selectedInv && <p className="muted small">درصدها از قدیمی‌ترین صورتحساب باز این شرکت{shareInv?.number ? ` (${shareInv.number})` : ''} گرفته شده است.</p>}
+              </div>
+            )}
+          </div>
+        )}
         {v.method === 'cheque' && (
           <div className="sub-panel span-2">
             <div className="sub-title"><Icon name="cheque" size={16} /> اطلاعات چک</div>

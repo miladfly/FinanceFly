@@ -574,3 +574,14 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
   .paper, .card { box-shadow: none; border: 0; padding: 0; }
   .balance-box { box-shadow: none; }
 }
+
+/* settle partners together with a receipt */
+.settle-panel.on { border-style: solid; border-color: color-mix(in srgb, var(--primary) 45%, transparent); background: var(--primary-soft); }
+.check.strong { color: var(--text); font-weight: 700; }
+.check.strong .icon { color: var(--primary); }
+.settle-rows { display: flex; flex-direction: column; gap: 8px; }
+.settle-row { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+.settle-row.off { opacity: .55; }
+.settle-row .grow { display: flex; flex-direction: column; line-height: 1.5; }
+.settle-amt { width: 180px; flex-shrink: 0; }
+@media (max-width: 640px) { .settle-row { flex-wrap: wrap; } .settle-amt { width: 100%; } }
