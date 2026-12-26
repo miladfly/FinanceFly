@@ -392,9 +392,74 @@ private struct WebViewContainer: UIViewRepresentable {
             guard let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
             if action == "print" {
                 printPage(title: body["title"] as? String ?? "FinanceFly")
+            } else if action == "printHTML", let html = body["html"] as? String {
+                printHTML(html, title: body["title"] as? String ?? "FinanceFly")
             } else {
                 model.handle(body)
             }
+        }
+
+        // MARK: Invoice printing: one A4 page, built off-screen as a PDF
+
+        /// A4 at 96 CSS px per inch (210 x 297 mm).
+        private let a4 = CGSize(width: 794, height: 1123)
+        private var printWebView: WKWebView?
+        private var printTitle = "FinanceFly"
+
+        /// The print page shrinks itself to one A4 page when it can (window.__fitInvoice, see client/src/print.js).
+        private let fitScript = "return window.__fitInvoice ? await window.__fitInvoice() : true;"
+
+        private func printHTML(_ html: String, title: String) {
+            guard printWebView == nil else { return }
+            printTitle = title
+            let pv = WKWebView(frame: CGRect(origin: CGPoint(x: -10000, y: 0), size: a4))
+            pv.navigationDelegate = self
+            pv.isOpaque = true
+            pv.backgroundColor = .white
+            // It must be in a window to render; it sits far off-screen.
+            webView?.window?.addSubview(pv)
+            printWebView = pv
+            pv.loadHTMLString(html, baseURL: serverURL)
+        }
+
+        private func finishPrint(_ pv: WKWebView) async {
+            let fits = ((try? await pv.callAsyncJavaScript(fitScript, contentWorld: .page)) as? Bool) ?? true
+            if fits {
+                // One page: an exact A4 PDF the user can print or share with the customer.
+                let config = WKPDFConfiguration()
+                config.rect = CGRect(origin: .zero, size: a4)
+                pv.createPDF(configuration: config) { [weak self] result in
+                    guard let self else { return }
+                    switch result {
+                    case .success(let data):
+                        self.cleanupPrint()
+                        self.presentPrint(item: data, formatter: nil)
+                    case .failure:
+                        self.presentPrint(item: nil, formatter: pv.viewPrintFormatter())
+                    }
+                }
+            } else {
+                // Long invoice: let iOS split it over A4 pages using the page's print styles.
+                presentPrint(item: nil, formatter: pv.viewPrintFormatter())
+            }
+        }
+
+        private func presentPrint(item: Data?, formatter: UIPrintFormatter?) {
+            let info = UIPrintInfo(dictionary: nil)
+            info.outputType = .general
+            info.jobName = printTitle
+            let printer = UIPrintInteractionController.shared
+            printer.printInfo = info
+            printer.printingItem = item
+            printer.printFormatter = formatter
+            printer.present(animated: true) { [weak self] _, _, _ in
+                self?.cleanupPrint()
+            }
+        }
+
+        private func cleanupPrint() {
+            printWebView?.removeFromSuperview()
+            printWebView = nil
         }
 
         private func printPage(title: String) {
@@ -452,10 +517,15 @@ private struct WebViewContainer: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            if webView === printWebView { return }
             Task { @MainActor in self.model.loading = true }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if webView === printWebView {
+                Task { await finishPrint(webView) }
+                return
+            }
             Task { @MainActor in
                 self.model.loading = false
                 self.model.loadedOnce = true
@@ -464,11 +534,18 @@ private struct WebViewContainer: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if webView === printWebView { printFailed(); return }
             fail(error)
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if webView === printWebView { printFailed(); return }
             fail(error)
+        }
+
+        private func printFailed() {
+            cleanupPrint()
+            printPage(title: printTitle)
         }
 
         private func fail(_ error: Error) {

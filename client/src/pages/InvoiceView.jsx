@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, isNative } from '../api.js';
+import { api, isNative, swiftApp } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Badge, Button, Card, Loading, Money, StatusBadge, refreshAll, useData, useToast } from '../components/ui.jsx';
 import { DeleteInvoiceModal, PaymentModal } from '../components/forms.jsx';
 import Icon from '../components/Icon.jsx';
 import { METHOD_LABEL, fmtDate, fmtDateLong, fmtMoney, moneyWords } from '../utils.js';
+import { printInvoice } from '../print.js';
 
 const TITLE = { sale: 'فاکتور فروش', purchase: 'فاکتور خرید', service: 'صورتحساب خدمات' };
 const EN = { sale: 'SALES INVOICE', purchase: 'PURCHASE INVOICE', service: 'SERVICE INVOICE' };
@@ -22,12 +23,7 @@ export default function InvoiceView() {
   const isPurchase = inv.kind === 'purchase';
   const cost = inv.items.reduce((s, i) => s + i.quantity * i.unit_cost, 0);
 
-  const print = () => {
-    const old = document.title;
-    document.title = `${TITLE[inv.kind]} ${inv.number || ''} - ${inv.party?.name || ''}`;
-    window.print();
-    setTimeout(() => { document.title = old; }, 500);
-  };
+  const print = () => printInvoice(`${TITLE[inv.kind]} ${inv.number || ''} - ${inv.party?.name || ''}`);
 
   return (
     <div className="page">
@@ -52,7 +48,9 @@ export default function InvoiceView() {
       <div className="invoice-layout">
         <div className="paper-wrap">
           <InvoicePaper inv={inv} settings={settings} />
-          {isNative() ? <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای چاپ یا PDF این فاکتور، آن را در نسخه وب (کامپیوتر یا Safari) باز کنید.</p> : <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای فایل PDF، در پنجره چاپ گزینه «Save as PDF» یا «Microsoft Print to PDF» را انتخاب کنید.</p>}
+          {isNative() ? <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای چاپ یا PDF این فاکتور، آن را در نسخه وب (کامپیوتر یا Safari) باز کنید.</p> : (swiftApp()
+            ? <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> در پنجره چاپ می‌توانید با AirPrint چاپ کنید، یا با دکمه اشتراک‌گذاری، PDF فاکتور را برای مشتری بفرستید.</p>
+            : <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای فایل PDF، در پنجره چاپ گزینه «Save as PDF» یا «Microsoft Print to PDF» را انتخاب کنید.</p>)}
         </div>
 
         <aside className="no-print side-stack">
