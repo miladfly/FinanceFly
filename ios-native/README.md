@@ -46,6 +46,15 @@
 - **محدودیت حساب رایگان:** با Apple ID رایگان حداکثر ۳ اپ هم‌زمان نصب می‌شود.
 - **تست در شبکه خانه:** آدرس کامپیوتری را که سرور روی آن اجراست وارد کنید، مثلاً `http://192.168.1.10:3000`. اگر iOS درباره «Local Network» سؤال کرد، اجازه دهید.
 
+## فونت (IRANSans)
+
+فونت IRANSans تجاری است و داخل پروژه نیست. فایل‌هایی را که خریده‌اید در دو جا بگذارید:
+
+- **سایت (و صفحه‌های داخل اپ):** فایل‌های `woff2` را در `client/public/fonts` روی سرور بگذارید و دوباره بسازید (`docker compose up -d --build`).
+- **منو و صفحه‌های بومی اپ:** فایل‌های `ttf` را در `ios-native/Resources/Fonts` بگذارید و `xtool dev` را دوباره اجرا کنید.
+
+از نسخه **FaNum** (اعداد فارسی) استفاده کنید. نام فایل مهم نیست؛ فقط باید `IRANSans` در آن باشد.
+
 ## فایل‌ها
 
 | فایل | کار |
@@ -55,5 +64,7 @@
 | `Sources/FinanceFly/TabBar.swift` | منوی پایین، برگه «+» و برگه «بیشتر» |
 | `Sources/FinanceFly/Security.swift` | قفل Face ID، صفحه قفل، ذخیره رمز در Keychain |
 | `Sources/FinanceFly/BrowserView.swift` | WebView، چاپ، دانلود، صفحه آفلاین، پل جاوااسکریپت |
+| `Sources/FinanceFly/AppFont.swift` | بارگذاری فونت از `Resources/Fonts` |
+| `Resources/fa.lproj` | زبان فارسی اپ؛ باعث می‌شود iOS همه‌چیز را راست‌به‌چپ بچیند |
 | `xtool.yml` | شناسه اپ، آیکون، Info.plist |
 | `Info.plist` | اجازه اتصال http برای تست و متن دسترسی شبکه محلی |

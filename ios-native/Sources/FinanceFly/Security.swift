@@ -162,14 +162,14 @@ struct LockView: View {
                     .font(.system(size: 32, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                 Text("برای ادامه، هویت خود را تأیید کنید")
-                    .font(.callout)
+                    .font(AppFont.font(.callout))
                     .foregroundStyle(.white.opacity(0.75))
                 Spacer()
                 Button {
                     Task { await lock.unlock() }
                 } label: {
                     Label("باز کردن با \(lock.biometryName)", systemImage: lock.biometryIcon)
-                        .font(.headline)
+                        .font(AppFont.font(.headline, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .foregroundStyle(Brand.indigo)
@@ -180,7 +180,6 @@ struct LockView: View {
                 .padding(.bottom, 30)
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
         .onAppear {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) { appeared = true }
             Task {

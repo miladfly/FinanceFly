@@ -37,13 +37,13 @@ struct ServerSetupView: View {
                         .frame(width: 76, height: 76)
                         .padding(.bottom, 6)
                     Text("اتصال به سرور")
-                        .font(.largeTitle.bold())
+                        .font(AppFont.font(.largeTitle, weight: .bold))
                     Text("آدرس سایتی را وارد کنید که FinanceFly روی آن نصب شده است. فقط یک بار لازم است.")
                         .foregroundStyle(.secondary)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("آدرس سرور")
-                            .font(.subheadline.weight(.semibold))
+                            .font(AppFont.font(.subheadline, weight: .semibold))
                             .foregroundStyle(.secondary)
                         TextField("https://finance.example.com", text: $address)
                             .keyboardType(.URL)
@@ -52,7 +52,6 @@ struct ServerSetupView: View {
                             .submitLabel(.go)
                             .onSubmit { Task { await connect() } }
                             .multilineTextAlignment(.leading)
-                            .environment(\.layoutDirection, .leftToRight)
                             .padding(14)
                             .background(Color.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -61,13 +60,13 @@ struct ServerSetupView: View {
                                     .stroke(Brand.indigo.opacity(0.35), lineWidth: 1)
                             )
                         Text("مثلاً finance.example.com — یا برای تست در شبکه خانه: http://192.168.1.10:3000")
-                            .font(.footnote)
+                            .font(AppFont.font(.footnote))
                             .foregroundStyle(.secondary)
                     }
 
                     if let errorText {
                         Label(errorText, systemImage: "exclamationmark.triangle.fill")
-                            .font(.callout)
+                            .font(AppFont.font(.callout))
                             .foregroundStyle(.red)
                     }
 
@@ -91,7 +90,6 @@ struct ServerSetupView: View {
                 .padding(.top, 50)
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
         .preferredColorScheme(.light)
         .onAppear { if address.isEmpty { address = initial } }
     }

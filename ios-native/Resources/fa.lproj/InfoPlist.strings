@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "FinanceFly";
+"NSFaceIDUsageDescription" = "برای قفل اپ و ورود سریع به FinanceFly";
+"NSLocalNetworkUsageDescription" = "برای اتصال به سرور FinanceFly در شبکه محلی";

@@ -61,7 +61,7 @@ struct AppTabBar: View {
                     .symbolEffect(.bounce, value: on)
                     .frame(height: 24)
                 Text(title)
-                    .font(.system(size: 10.5, weight: on ? .bold : .medium))
+                    .font(AppFont.font(.caption2, size: 10.5, weight: on ? .bold : .medium))
                     .lineLimit(1)
             }
             .foregroundStyle(on ? Brand.indigo : Color.secondary)
@@ -120,7 +120,7 @@ struct QuickSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("ثبت سریع")
-                .font(.title2.bold())
+                .font(AppFont.font(.title2, weight: .bold))
                 .padding(.top, 8)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 tile(.receive, "ثبت دریافتی", "پول از مشتری", "arrow.down.circle.fill", .green)
@@ -133,7 +133,6 @@ struct QuickSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
-        .environment(\.layoutDirection, .rightToLeft)
     }
 
     private func wideTile(_ action: QuickAction, _ title: String, _ subtitle: String, _ icon: String, _ color: Color) -> some View {
@@ -148,8 +147,8 @@ struct QuickSheet: View {
                     .frame(width: 44, height: 44)
                     .background(color.gradient, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(.primary)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(title).font(AppFont.font(.headline, weight: .semibold)).foregroundStyle(.primary)
+                    Text(subtitle).font(AppFont.font(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: "chevron.left").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -172,8 +171,8 @@ struct QuickSheet: View {
                     .frame(width: 44, height: 44)
                     .background(color.gradient, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(.primary)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(title).font(AppFont.font(.headline, weight: .semibold)).foregroundStyle(.primary)
+                    Text(subtitle).font(AppFont.font(.caption)).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,16 +198,15 @@ struct MoreSheet: View {
                 Section {
                     HStack(spacing: 14) {
                         Text(String(model.username.prefix(1)).uppercased())
-                            .font(.title2.bold())
+                            .font(AppFont.font(.title2, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 54, height: 54)
                             .background(Brand.gradient, in: Circle())
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(model.username.isEmpty ? "کاربر" : model.username).font(.headline)
+                            Text(model.username.isEmpty ? "کاربر" : model.username).font(AppFont.font(.headline, weight: .semibold))
                             Text(model.serverHost)
-                                .font(.footnote)
+                                .font(AppFont.font(.footnote))
                                 .foregroundStyle(.secondary)
-                                .environment(\.layoutDirection, .leftToRight)
                         }
                     }
                     .padding(.vertical, 4)
@@ -268,7 +266,6 @@ struct MoreSheet: View {
                 Button("انصراف", role: .cancel) {}
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
         .preferredColorScheme(model.dark ? .dark : .light)
     }
 

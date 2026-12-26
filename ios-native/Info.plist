@@ -6,6 +6,12 @@
 	<string>FinanceFly</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fa</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fa</string>
+	</array>
+	<key>CFBundleAllowMixedLocalizations</key>
+	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- allow http:// servers (testing on the home network). Use https for the real host. -->

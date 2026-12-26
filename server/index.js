@@ -38,6 +38,36 @@ app.use('/api', (req, res, next) => {
 app.use('/api', api);
 
 const dist = path.resolve(__dirname, '../client/dist');
+
+// Optional custom font (e.g. licensed IRANSans): font files dropped into client/public/fonts are
+// picked up automatically; the weight comes from the file name. No files -> empty CSS (Vazirmatn stays).
+const FONT_WEIGHTS = [[/ultra.?light|thin/i, 200], [/light/i, 300], [/medium/i, 500], [/demi.?bold|semi.?bold/i, 600], [/extra.?bold|black|heavy/i, 900], [/bold/i, 700]];
+function appFontsCss() {
+  const dir = path.join(dist, 'fonts');
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((f) => /iran.?sans/i.test(f) && /\.(woff2?|ttf|otf)$/i.test(f)); } catch { return ''; }
+  if (!files.length) return '';
+  const faces = new Map(); // weight -> [{file, format}]
+  const fmt = { woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype' };
+  const rank = { woff2: 0, woff: 1, ttf: 2, otf: 3 };
+  for (const f of files) {
+    const ext = f.split('.').pop().toLowerCase();
+    const weight = (FONT_WEIGHTS.find(([re]) => re.test(f.replace(/\.[^.]+$/, ''))) || [null, 400])[1];
+    if (!faces.has(weight)) faces.set(weight, []);
+    faces.get(weight).push({ f, ext });
+  }
+  let css = '';
+  for (const [weight, list] of faces) {
+    const src = list.sort((a, b) => rank[a.ext] - rank[b.ext]).map(({ f, ext }) => `url('/fonts/${encodeURIComponent(f)}') format('${fmt[ext]}')`).join(', ');
+    css += `@font-face { font-family: 'IRANSans'; font-style: normal; font-weight: ${weight}; font-display: swap; src: ${src}; }\n`;
+  }
+  return `${css}html:root { --font: 'IRANSans', 'Vazirmatn FD', 'Vazirmatn', system-ui, sans-serif; }\n`;
+}
+app.get('/fonts/app-fonts.css', (req, res) => {
+  res.type('text/css').setHeader('Cache-Control', 'no-cache');
+  res.send(appFontsCss());
+});
+
 if (fs.existsSync(dist)) {
   app.use(express.static(dist, { index: false, maxAge: '7d', setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
   app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));

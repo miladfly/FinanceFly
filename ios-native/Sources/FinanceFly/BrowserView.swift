@@ -57,7 +57,6 @@ struct BrowserView: View {
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .environment(\.layoutDirection, .rightToLeft)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: showBar)
         .preferredColorScheme(model.dark ? .dark : .light)
         .onAppear { model.onChangeServer = onChangeServer }
@@ -66,6 +65,7 @@ struct BrowserView: View {
                 showQuick = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { model.perform(action) }
             }
+            .font(AppFont.font(.body))
             .presentationDetents([.height(420)])
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(30)
@@ -73,6 +73,7 @@ struct BrowserView: View {
         }
         .sheet(isPresented: $showMore) {
             MoreSheet(model: model, lock: lock, onChangeServer: onChangeServer)
+                .font(AppFont.font(.body))
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(30)
@@ -271,15 +272,14 @@ private struct OfflineView: View {
                 .font(.system(size: 48, weight: .semibold))
                 .foregroundStyle(Brand.indigo)
             Text("اتصال به سرور برقرار نشد")
-                .font(.title2.bold())
+                .font(AppFont.font(.title2, weight: .bold))
             Text(message)
-                .font(.callout)
+                .font(AppFont.font(.callout))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Text(server)
                 .font(.footnote.monospaced())
                 .foregroundStyle(.secondary)
-                .environment(\.layoutDirection, .leftToRight)
             Button(action: onRetry) {
                 Text("تلاش دوباره").bold()
                     .frame(maxWidth: .infinity)
@@ -292,7 +292,6 @@ private struct OfflineView: View {
                 .padding(.top, 4)
         }
         .padding(28)
-        .environment(\.layoutDirection, .rightToLeft)
     }
 }
 

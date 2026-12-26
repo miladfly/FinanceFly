@@ -4,3 +4,8 @@ version: 1
 bundleID: com.miladfly.financefly
 infoPath: Info.plist
 iconPath: Resources/AppIcon.png
+resources:
+  # Persian localization: makes iOS lay out the whole app right-to-left
+  - Resources/fa.lproj
+  # optional app font files (e.g. IRANSans .ttf), see Resources/Fonts/README.md
+  - Resources/Fonts

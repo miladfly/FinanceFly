@@ -2,9 +2,14 @@ import SwiftUI
 
 @main
 struct FinanceFlyApp: App {
+    init() {
+        AppFont.register()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .font(AppFont.font(.body))
         }
     }
 }
