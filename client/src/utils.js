@@ -94,6 +94,14 @@ export const STATUS = {
   cancelled: { label: 'لغو شده', tone: 'gray' },
   upcoming: { label: 'هنوز سررسید نشده', tone: 'amber' },
 };
+export const QUOTE_STATE = {
+  draft: { label: 'پیش‌نویس', tone: 'gray' },
+  sent: { label: 'ارسال شده', tone: 'blue' },
+  accepted: { label: 'تأیید مشتری', tone: 'green' },
+  rejected: { label: 'رد شده', tone: 'red' },
+  expired: { label: 'منقضی', tone: 'amber' },
+  converted: { label: 'تبدیل به فاکتور', tone: 'violet' },
+};
 export const CHEQUE_STATUS = { pending: { label: 'در انتظار وصول', tone: 'amber' }, cleared: { label: 'وصول شد', tone: 'green' }, bounced: { label: 'برگشتی', tone: 'red' } };
 
 export function exportCsv(filename, columns, rows) {

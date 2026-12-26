@@ -12,6 +12,8 @@ import Invoices from './pages/Invoices.jsx';
 import InvoiceEditor from './pages/InvoiceEditor.jsx';
 import InvoiceView from './pages/InvoiceView.jsx';
 import Payments from './pages/Payments.jsx';
+import Quotes from './pages/Quotes.jsx';
+import QuoteView from './pages/QuoteView.jsx';
 import Contracts from './pages/Contracts.jsx';
 import Parties from './pages/Parties.jsx';
 import PartyDetail from './pages/PartyDetail.jsx';
@@ -26,6 +28,7 @@ const NAV = [
   { to: '/', icon: 'dashboard', label: 'داشبورد', end: true },
   { to: '/contracts', icon: 'contract', label: 'قراردادهای IT' },
   { to: '/invoices', icon: 'invoice', label: 'فاکتورها' },
+  { to: '/quotes', icon: 'quote', label: 'پیش‌فاکتورها' },
   { to: '/payments', icon: 'wallet', label: 'دریافت و پرداخت' },
   { to: '/parties', icon: 'building', label: 'مشتریان و تامین‌کنندگان' },
   { to: '/partners', icon: 'handshake', label: 'شرکا و تسهیم' },
@@ -136,6 +139,10 @@ function Shell({ user, onLogout }) {
               <Route path="/invoices/new" element={<InvoiceEditor />} />
               <Route path="/invoices/:id" element={<InvoiceView />} />
               <Route path="/invoices/:id/edit" element={<InvoiceEditor />} />
+              <Route path="/quotes" element={<Quotes />} />
+              <Route path="/quotes/new" element={<InvoiceEditor />} />
+              <Route path="/quotes/:id" element={<QuoteView />} />
+              <Route path="/quotes/:id/edit" element={<InvoiceEditor />} />
               <Route path="/payments" element={<Payments />} />
               <Route path="/parties" element={<Parties />} />
               <Route path="/parties/:id" element={<PartyDetail />} />

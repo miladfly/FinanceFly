@@ -30,6 +30,7 @@ export default function Invoices() {
             { label: 'شماره', value: (r) => r.number }, { label: 'نوع', value: (r) => KIND_LABEL[r.kind] }, { label: 'تاریخ', value: (r) => fmtDate(r.date) },
             { label: 'طرف حساب', value: (r) => r.party_name }, { label: 'مبلغ', value: (r) => r.total }, { label: 'پرداخت شده', value: (r) => r.paid },
             { label: 'مانده', value: (r) => r.remaining }, { label: 'وضعیت', value: (r) => STATUS[r.status]?.label }], rows)}>خروجی اکسل</Button>
+          <Button variant="soft" icon="quote" onClick={() => nav('/quotes')}>پیش‌فاکتورها</Button>
           <Button variant="soft-red" icon="truck" onClick={() => nav('/invoices/new?kind=purchase')}>فاکتور خرید</Button>
           <Button icon="plus" onClick={() => nav('/invoices/new?kind=sale')}>فاکتور فروش</Button>
         </>} />

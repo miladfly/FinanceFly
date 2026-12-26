@@ -7,7 +7,7 @@ enum AppTab: Hashable {
         let p = path.split(separator: "?").first.map(String.init) ?? path
         if p == "/" || p.isEmpty { return .home }
         if p.hasPrefix("/contracts") { return .contracts }
-        if p.hasPrefix("/invoices") { return .invoices }
+        if p.hasPrefix("/invoices") || p.hasPrefix("/quotes") { return .invoices }
         return .more
     }
 
@@ -111,7 +111,7 @@ struct PressStyle: ButtonStyle {
 // MARK: - "+" sheet
 
 enum QuickAction {
-    case receive, pay, sale, purchase
+    case receive, pay, sale, purchase, quote
 }
 
 struct QuickSheet: View {
@@ -128,11 +128,36 @@ struct QuickSheet: View {
                 tile(.sale, "فاکتور فروش", "قطعه یا خدمات", "cart.fill.badge.plus", Brand.indigo)
                 tile(.purchase, "فاکتور خرید", "از تامین‌کننده", "shippingbox.fill", .orange)
             }
+            wideTile(.quote, "پیش‌فاکتور", "قیمت پیشنهادی برای مشتری", "doc.text.magnifyingglass", .teal)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
         .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    private func wideTile(_ action: QuickAction, _ title: String, _ subtitle: String, _ icon: String, _ color: Color) -> some View {
+        Button {
+            Haptics.tap()
+            onAction(action)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(color.gradient, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).foregroundStyle(.primary)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.left").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
     }
 
     private func tile(_ action: QuickAction, _ title: String, _ subtitle: String, _ icon: String, _ color: Color) -> some View {
@@ -190,6 +215,7 @@ struct MoreSheet: View {
                 }
 
                 Section("حساب‌ها") {
+                    row("پیش‌فاکتورها", "doc.text.magnifyingglass", .teal, "/quotes")
                     row("دریافت و پرداخت", "arrow.left.arrow.right", .green, "/payments")
                     row("مشتریان و تامین‌کنندگان", "building.2.fill", .blue, "/parties")
                     row("شرکا و تسهیم", "person.2.fill", .purple, "/partners")

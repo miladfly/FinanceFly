@@ -8,8 +8,8 @@ import Icon from '../components/Icon.jsx';
 import { METHOD_LABEL, fmtDate, fmtDateLong, fmtMoney, moneyWords } from '../utils.js';
 import { printInvoice } from '../print.js';
 
-const TITLE = { sale: 'فاکتور فروش', purchase: 'فاکتور خرید', service: 'صورتحساب خدمات' };
-const EN = { sale: 'SALES INVOICE', purchase: 'PURCHASE INVOICE', service: 'SERVICE INVOICE' };
+export const TITLE = { sale: 'فاکتور فروش', purchase: 'فاکتور خرید', service: 'صورتحساب خدمات', quote: 'پیش‌فاکتور' };
+const EN = { sale: 'SALES INVOICE', purchase: 'PURCHASE INVOICE', service: 'SERVICE INVOICE', quote: 'PROFORMA INVOICE' };
 
 export default function InvoiceView() {
   const { id } = useParams();
@@ -98,8 +98,9 @@ export default function InvoiceView() {
   );
 }
 
-function InvoicePaper({ inv, settings }) {
+export function InvoicePaper({ inv, settings }) {
   const isPurchase = inv.kind === 'purchase';
+  const isQuote = inv.kind === 'quote';
   const cur = settings.currency || 'تومان';
   const tax = inv.total - (inv.subtotal - inv.discount);
   const biz = settings.business_name || 'FinanceFly';
@@ -111,7 +112,7 @@ function InvoicePaper({ inv, settings }) {
     p.contact_person && ['رابط', p.contact_person], p.national_id && ['شناسه / کد اقتصادی', p.national_id], p.phone && ['تلفن', p.phone],
     p.email && ['ایمیل', p.email], p.address && ['آدرس', p.address]].filter(Boolean) };
   const parties = isPurchase ? [them, me] : [me, them];
-  const paidFull = !inv.cancelled && inv.total > 0 && inv.paid >= inv.total;
+  const paidFull = !isQuote && !inv.cancelled && inv.total > 0 && inv.paid >= inv.total;
 
   return (
     <article className={`inv inv-${inv.kind}`}>
@@ -135,8 +136,8 @@ function InvoicePaper({ inv, settings }) {
       <section className="inv-meta">
         <div><span>شماره</span><b><bdi>{inv.number || '—'}</bdi></b></div>
         <div><span>تاریخ صدور</span><b>{fmtDate(inv.date)}</b><small>{fmtDateLong(inv.date)}</small></div>
-        <div><span>{inv.due_date ? 'مهلت پرداخت' : 'نوع'}</span><b>{inv.due_date ? fmtDate(inv.due_date) : inv.kind === 'service' ? 'خدمات' : 'کالا و خدمات'}</b></div>
-        <div className="accent"><span>مبلغ قابل پرداخت</span><b>{fmtMoney(inv.total)}</b><small>{cur}</small></div>
+        <div><span>{inv.due_date ? (isQuote ? 'اعتبار تا' : 'مهلت پرداخت') : 'نوع'}</span><b>{inv.due_date ? fmtDate(inv.due_date) : inv.kind === 'service' ? 'خدمات' : 'کالا و خدمات'}</b></div>
+        <div className="accent"><span>{isQuote ? 'مبلغ کل' : 'مبلغ قابل پرداخت'}</span><b>{fmtMoney(inv.total)}</b><small>{cur}</small></div>
       </section>
 
       <section className="inv-parties">
@@ -172,6 +173,13 @@ function InvoicePaper({ inv, settings }) {
               <BidiLines text={settings.bank_info} />
             </div>
           )}
+          {isQuote && (
+            <div className="inv-box">
+              <span className="inv-label">شرایط</span>
+              <div className="inv-line">این سند پیش‌فاکتور است و فاکتور نهایی پس از تأیید شما صادر می‌شود.</div>
+              {inv.due_date && <div className="inv-line">قیمت‌ها تا تاریخ <b>{fmtDate(inv.due_date)}</b> معتبر است.</div>}
+            </div>
+          )}
           {inv.notes && (
             <div className="inv-box">
               <span className="inv-label">توضیحات</span>
@@ -197,7 +205,7 @@ function InvoicePaper({ inv, settings }) {
 
       <section className="inv-signs">
         <div><span>مهر و امضای فروشنده</span></div>
-        <div><span>امضای خریدار</span></div>
+        <div><span>{isQuote ? 'تأیید و امضای خریدار' : 'امضای خریدار'}</span></div>
       </section>
 
       <footer className="inv-foot">

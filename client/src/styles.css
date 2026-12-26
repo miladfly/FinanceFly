@@ -730,3 +730,5 @@ html { -webkit-tap-highlight-color: transparent; }
   border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--primary); font: inherit; font-weight: 700; cursor: pointer;
 }
 .face-login:active { transform: scale(.98); }
+.inv-quote { --brand: #0891b2; --brand-2: #6366f1; }
+.kind-quote { background: color-mix(in srgb, #0891b2 12%, transparent); color: #0e7490; }

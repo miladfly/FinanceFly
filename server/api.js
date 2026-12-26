@@ -128,7 +128,7 @@ api.put('/parties/:id', wrap((req) => {
 }));
 api.delete('/parties/:id', wrap((req) => {
   const id = req.params.id;
-  const used = db.prepare('SELECT (SELECT COUNT(*) FROM invoices WHERE party_id=?) + (SELECT COUNT(*) FROM payments WHERE party_id=?) + (SELECT COUNT(*) FROM contracts WHERE party_id=?) c').get(id, id, id).c;
+  const used = db.prepare('SELECT (SELECT COUNT(*) FROM invoices WHERE party_id=?) + (SELECT COUNT(*) FROM payments WHERE party_id=?) + (SELECT COUNT(*) FROM contracts WHERE party_id=?) + (SELECT COUNT(*) FROM quotes WHERE party_id=?) c').get(id, id, id, id).c;
   if (used) { db.prepare('UPDATE parties SET archived = 1 WHERE id = ?').run(id); return { archived: true }; }
   db.prepare('DELETE FROM parties WHERE id = ?').run(id);
   return { deleted: true };
@@ -378,6 +378,105 @@ api.delete('/invoices/:id', wrap((req) => {
 }));
 api.post('/invoices/:id/restore', wrap((req) => { db.prepare('UPDATE invoices SET cancelled = 0 WHERE id = ?').run(req.params.id); return { ok: true }; }));
 
+// ---------- pro-forma invoices (quotes) ----------
+const addDaysIso = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + Number(n)); return d.toISOString().slice(0, 10); };
+const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'rejected'];
+function quoteState(q, today) {
+  if (q.invoice_id) return 'converted';
+  if ((q.status === 'sent' || q.status === 'draft') && q.valid_until && q.valid_until < today) return 'expired';
+  return q.status;
+}
+function decorateQuote(q, today, names) {
+  return { ...q, kind: 'quote', due_date: q.valid_until, state: quoteState(q, today), party_name: names.get(q.party_id), paid: 0, remaining: 0 };
+}
+
+api.get('/quotes', wrap((req) => {
+  const names = new Map(db.prepare('SELECT id, name FROM parties').all().map((p) => [p.id, p.name]));
+  const cost = new Map(db.prepare('SELECT quote_id, SUM(quantity * unit_cost) cost FROM quote_items GROUP BY quote_id').all().map((r) => [r.quote_id, r.cost]));
+  const invNo = new Map(db.prepare('SELECT id, number FROM invoices').all().map((i) => [i.id, i.number]));
+  const today = todayIso();
+  let rows = db.prepare('SELECT * FROM quotes ORDER BY date DESC, id DESC').all()
+    .map((q) => ({ ...decorateQuote(q, today, names), cost: Math.round(cost.get(q.id) || 0), invoice_number: invNo.get(q.invoice_id) || null }));
+  if (req.query.party_id) rows = rows.filter((r) => r.party_id == req.query.party_id);
+  return rows;
+}));
+
+api.get('/quotes/:id', wrap((req) => {
+  const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(req.params.id);
+  if (!q) throw new HttpError(404, 'یافت نشد');
+  const names = new Map(db.prepare('SELECT id, name FROM parties').all().map((p) => [p.id, p.name]));
+  const items = db.prepare('SELECT * FROM quote_items WHERE quote_id = ? ORDER BY id').all(q.id);
+  const party = db.prepare('SELECT * FROM parties WHERE id = ?').get(q.party_id);
+  const invoice = q.invoice_id ? db.prepare('SELECT id, number FROM invoices WHERE id = ?').get(q.invoice_id) : null;
+  return { ...decorateQuote(q, todayIso(), names), items, party, invoice, payments: [], shares: [] };
+}));
+
+const saveQuoteItems = (id, items) => {
+  db.prepare('DELETE FROM quote_items WHERE quote_id = ?').run(id);
+  const ins = db.prepare('INSERT INTO quote_items(quote_id, description, quantity, unit_price, unit_cost) VALUES (?,?,?,?,?)');
+  for (const it of items) ins.run(id, str(it.description), Number(it.quantity), int(it.unit_price), int(it.unit_cost));
+};
+
+api.post('/quotes', wrap((req) => {
+  const b = req.body;
+  const v = invoicePayload({ ...b, kind: 'sale' });
+  const status = QUOTE_STATUSES.includes(b.status) ? b.status : 'sent';
+  const id = tx(() => {
+    const r = db.prepare(`INSERT INTO quotes(number, party_id, date, valid_until, status, discount, tax_percent, subtotal, total, notes)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(str(b.number) || nextNumber('quote'), b.party_id, v.date, v.due, status, v.discount, v.tax, v.subtotal, v.total, str(b.notes));
+    saveQuoteItems(r.lastInsertRowid, v.items);
+    return Number(r.lastInsertRowid);
+  });
+  return { id };
+}));
+
+api.put('/quotes/:id', wrap((req) => {
+  const b = req.body;
+  const cur = db.prepare('SELECT * FROM quotes WHERE id = ?').get(req.params.id);
+  if (!cur) throw new HttpError(404, 'یافت نشد');
+  const v = invoicePayload({ ...b, kind: 'sale' });
+  tx(() => {
+    db.prepare('UPDATE quotes SET number=?, party_id=?, date=?, valid_until=?, discount=?, tax_percent=?, subtotal=?, total=?, notes=? WHERE id=?')
+      .run(str(b.number) || cur.number, b.party_id, v.date, v.due, v.discount, v.tax, v.subtotal, v.total, str(b.notes), cur.id);
+    saveQuoteItems(cur.id, v.items);
+  });
+  return { ok: true };
+}));
+
+api.patch('/quotes/:id/status', wrap((req) => {
+  if (!QUOTE_STATUSES.includes(req.body.status)) bad('وضعیت نامعتبر است');
+  const r = db.prepare('UPDATE quotes SET status = ? WHERE id = ?').run(req.body.status, req.params.id);
+  if (!r.changes) throw new HttpError(404, 'یافت نشد');
+  return { ok: true };
+}));
+
+api.delete('/quotes/:id', wrap((req) => {
+  const r = db.prepare('DELETE FROM quotes WHERE id = ?').run(req.params.id);
+  if (!r.changes) throw new HttpError(404, 'یافت نشد');
+  return { deleted: true };
+}));
+
+// the customer accepted: turn the quote into a real sale invoice (this is when the customer becomes a debtor)
+api.post('/quotes/:id/convert', wrap((req) => {
+  const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(req.params.id);
+  if (!q) throw new HttpError(404, 'یافت نشد');
+  if (q.invoice_id && db.prepare('SELECT id FROM invoices WHERE id = ?').get(q.invoice_id)) bad('این پیش‌فاکتور قبلاً به فاکتور تبدیل شده است');
+  const items = db.prepare('SELECT * FROM quote_items WHERE quote_id = ? ORDER BY id').all(q.id);
+  const date = reqDate(req.body?.date || todayIso());
+  const party = db.prepare('SELECT credit_days FROM parties WHERE id = ?').get(q.party_id);
+  const due = party?.credit_days ? addDaysIso(date, party.credit_days) : null;
+  const id = tx(() => {
+    const note = [str(q.notes), `بر اساس پیش‌فاکتور ${q.number}`].filter(Boolean).join('\n');
+    const r = db.prepare(`INSERT INTO invoices(kind, number, party_id, date, due_date, receiver_partner_id, discount, tax_percent, subtotal, total, notes)
+      VALUES ('sale',?,?,?,?,?,?,?,?,?,?)`).run(nextNumber('sale'), q.party_id, date, due, selfPartnerId(), q.discount, q.tax_percent, q.subtotal, q.total, note);
+    const invId = Number(r.lastInsertRowid);
+    saveItems(invId, items);
+    db.prepare("UPDATE quotes SET invoice_id = ?, status = 'accepted' WHERE id = ?").run(invId, q.id);
+    return invId;
+  });
+  return { invoice_id: id };
+}));
+
 // ---------- payments ----------
 function paymentPayload(b) {
   if (!['in', 'out'].includes(b.direction)) bad('نوع تراکنش نامعتبر است');
@@ -515,7 +614,7 @@ api.get('/dashboard', wrap((req) => {
 }));
 
 // ---------- backup ----------
-const TABLES = ['settings', 'users', 'parties', 'partners', 'contracts', 'contract_shares', 'invoices', 'invoice_items', 'payments', 'settlements'];
+const TABLES = ['settings', 'users', 'parties', 'partners', 'contracts', 'contract_shares', 'invoices', 'invoice_items', 'payments', 'settlements', 'quotes', 'quote_items'];
 api.get('/backup', wrap((req, res) => {
   const data = { app: 'financefly', version: 1, exported_at: new Date().toISOString() };
   for (const t of TABLES) data[t] = db.prepare(`SELECT * FROM ${t}`).all();

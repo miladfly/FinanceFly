@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Button, Card, DatePicker, Field, Input, Loading, Money, MoneyInput, PageHeader, Segmented, Select, Textarea, refreshAll, useToast } from '../components/ui.jsx';
@@ -19,15 +19,21 @@ export default function InvoiceEditor() {
   const [v, setV] = useState(null);
   const [busy, setBusy] = useState(false);
   const [dueTouched, setDueTouched] = useState(false);
+  const isQuote = useLocation().pathname.startsWith('/quotes');
+  const base = isQuote ? '/quotes' : '/invoices';
 
   useEffect(() => {
     if (id) {
-      api.get(`/invoices/${id}`).then((inv) => { setV({ ...inv, items: inv.items.length ? inv.items : [emptyItem()] }); setDueTouched(true); });
+      api.get(`${base}/${id}`).then((inv) => { setV({ ...inv, items: inv.items.length ? inv.items : [emptyItem()] }); setDueTouched(true); });
+    } else if (isQuote) {
+      // a pro-forma invoice is valid for one week by default
+      setV({ kind: 'quote', party_id: params.get('party') || '', date: todayIso(), due_date: addDays(todayIso(), 7), items: [emptyItem()], discount: '', tax_percent: 0, notes: '' });
+      setDueTouched(true);
     } else {
       setV({ kind: params.get('kind') || 'sale', party_id: params.get('party') || '', date: todayIso(), due_date: '', items: [emptyItem()], discount: '', tax_percent: 0, notes: '',
         pay_now: '', pay_method: 'transfer', receiver_partner_id: '' });
     }
-  }, [id]);
+  }, [id, isQuote]);
   useEffect(() => { if (v && !v.receiver_partner_id && self) setV((s) => ({ ...s, receiver_partner_id: self.id })); }, [self, v?.kind]);
 
   // credit purchases: auto due date from supplier credit days
@@ -50,30 +56,30 @@ export default function InvoiceEditor() {
   if (!v) return <Loading />;
   const set = (k, val) => setV((s) => ({ ...s, [k]: val }));
   const setItem = (i, k, val) => setV((s) => ({ ...s, items: s.items.map((it, idx) => (idx === i ? { ...it, [k]: val } : it)) }));
-  const isSale = v.kind === 'sale';
+  const isSale = v.kind === 'sale' || isQuote;
   const isPurchase = v.kind === 'purchase';
 
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const r = id ? await api.put(`/invoices/${id}`, v) : await api.post('/invoices', v);
-      toast('فاکتور ذخیره شد');
+      const r = id ? await api.put(`${base}/${id}`, v) : await api.post(base, v);
+      toast(isQuote ? 'پیش‌فاکتور ذخیره شد' : 'فاکتور ذخیره شد');
       refreshAll();
-      nav(`/invoices/${id || r.id}`, { replace: true });
+      nav(`${base}/${id || r.id}`, { replace: true });
     } catch (x) { toast(x.message, 'error'); } finally { setBusy(false); }
   };
 
   return (
     <form className="page" onSubmit={save}>
-      <PageHeader title={id ? `ویرایش فاکتور ${v.number || ''}` : 'فاکتور جدید'}
-        subtitle={isPurchase ? 'خرید قطعه/کالا از تامین‌کننده (نقدی یا اعتباری)' : isSale ? 'فروش قطعه/کالا یا خدمات به مشتری' : 'صورتحساب خدمات / قرارداد'}
-        actions={<><Button variant="ghost" type="button" onClick={() => nav(-1)}>انصراف</Button><Button type="submit" icon="check" loading={busy}>ذخیره فاکتور</Button></>} />
+      <PageHeader title={isQuote ? (id ? `ویرایش پیش‌فاکتور ${v.number || ''}` : 'پیش‌فاکتور جدید') : id ? `ویرایش فاکتور ${v.number || ''}` : 'فاکتور جدید'}
+        subtitle={isQuote ? 'قیمت پیشنهادی برای مشتری؛ تا وقتی به فاکتور تبدیل نشود، در حساب‌ها اثری ندارد' : isPurchase ? 'خرید قطعه/کالا از تامین‌کننده (نقدی یا اعتباری)' : isSale ? 'فروش قطعه/کالا یا خدمات به مشتری' : 'صورتحساب خدمات / قرارداد'}
+        actions={<><Button variant="ghost" type="button" onClick={() => nav(-1)}>انصراف</Button><Button type="submit" icon="check" loading={busy}>{isQuote ? 'ذخیره پیش‌فاکتور' : 'ذخیره فاکتور'}</Button></>} />
       <div className="editor">
         <div className="editor-main">
           <Card>
             <div className="form-grid">
-              {!id && (
+              {!id && !isQuote && (
                 <Field label="نوع فاکتور" span={2}>
                   <Segmented value={v.kind} onChange={(x) => set('kind', x)} items={[
                     { value: 'sale', label: 'فروش', icon: 'arrowIn', tone: 'green' }, { value: 'purchase', label: 'خرید', icon: 'arrowOut', tone: 'red' }, { value: 'service', label: 'خدمات / قرارداد', icon: 'contract' }]} />
@@ -83,11 +89,11 @@ export default function InvoiceEditor() {
                 <PartyPicker value={v.party_id} onChange={(x) => set('party_id', x)} kinds={isPurchase ? ['supplier', 'both'] : ['customer', 'both']} defaultKind={isPurchase ? 'supplier' : 'customer'} />
               </Field>
               <Field label="تاریخ *"><DatePicker value={v.date} onChange={(x) => set('date', x)} /></Field>
-              <Field label={isPurchase ? 'سررسید پرداخت (اعتباری)' : 'مهلت پرداخت'} hint={isPurchase ? 'برای خرید اعتباری؛ در داشبورد یادآوری می‌شود' : undefined}>
+              <Field label={isQuote ? 'اعتبار تا' : isPurchase ? 'سررسید پرداخت (اعتباری)' : 'مهلت پرداخت'} hint={isQuote ? 'قیمت‌ها تا این تاریخ معتبر است' : isPurchase ? 'برای خرید اعتباری؛ در داشبورد یادآوری می‌شود' : undefined}>
                 <DatePicker value={v.due_date} onChange={(x) => { setDueTouched(true); set('due_date', x); }} clearable placeholder="ندارد" />
               </Field>
-              <Field label="شماره فاکتور" hint="خالی = خودکار"><Input className="input ltr" value={v.number || ''} onChange={(e) => set('number', e.target.value)} /></Field>
-              {!isPurchase && (
+              <Field label={isQuote ? 'شماره پیش‌فاکتور' : 'شماره فاکتور'} hint="خالی = خودکار"><Input className="input ltr" value={v.number || ''} onChange={(e) => set('number', e.target.value)} /></Field>
+              {!isPurchase && !isQuote && (
                 <Field label="پول به حساب چه کسی واریز می‌شود؟"><PartnerSelect value={v.receiver_partner_id} onChange={(x) => set('receiver_partner_id', x)} /></Field>
               )}
             </div>
@@ -117,7 +123,7 @@ export default function InvoiceEditor() {
         </div>
 
         <aside className="editor-side">
-          <Card title="جمع فاکتور" className="sticky">
+          <Card title={isQuote ? 'جمع پیش‌فاکتور' : 'جمع فاکتور'} className="sticky">
             <div className="sum-lines">
               <div><span>جمع اقلام</span><Money value={totals.subtotal} /></div>
               <div className="inline-field"><span>تخفیف</span><MoneyInput value={v.discount} onChange={(x) => set('discount', x)} showWords={false} /></div>
@@ -125,10 +131,10 @@ export default function InvoiceEditor() {
               {totals.tax > 0 && <div><span>مبلغ مالیات</span><Money value={totals.tax} /></div>}
               <div className="grand"><span>مبلغ قابل پرداخت</span><Money value={totals.total} /></div>
               {isSale && totals.cost > 0 && (
-                <div className={`profit ${totals.profit >= 0 ? 'pos' : 'neg'}`}><span>سود این فاکتور</span><Money value={totals.profit} /></div>
+                <div className={`profit ${totals.profit >= 0 ? 'pos' : 'neg'}`}><span>{isQuote ? 'سود پیش‌بینی‌شده' : 'سود این فاکتور'}</span><Money value={totals.profit} /></div>
               )}
             </div>
-            {!id && (
+            {!id && !isQuote && (
               <div className="sub-panel">
                 <div className="sub-title"><Icon name="wallet" size={16} /> {isPurchase ? 'پرداخت همزمان' : 'دریافت همزمان'}</div>
                 <p className="muted small">اگر بخشی یا همه مبلغ همین الان {isPurchase ? 'پرداخت' : 'دریافت'} شده وارد کنید؛ وگرنه {isPurchase ? 'اعتباری (بدهی شما)' : 'نسیه (طلب شما)'} ثبت می‌شود.</p>

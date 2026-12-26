@@ -92,6 +92,32 @@ CREATE TABLE IF NOT EXISTS invoice_items (
   unit_cost INTEGER NOT NULL DEFAULT 0
 );
 
+-- pro-forma invoices (پیش‌فاکتور): no effect on balances until converted to a sale invoice
+CREATE TABLE IF NOT EXISTS quotes (
+  id INTEGER PRIMARY KEY,
+  number TEXT,
+  party_id INTEGER NOT NULL REFERENCES parties(id),
+  date TEXT NOT NULL,
+  valid_until TEXT,
+  status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('draft','sent','accepted','rejected')),
+  discount INTEGER NOT NULL DEFAULT 0,
+  tax_percent REAL NOT NULL DEFAULT 0,
+  subtotal INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quote_items (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  quantity REAL NOT NULL DEFAULT 1,
+  unit_price INTEGER NOT NULL DEFAULT 0,
+  unit_cost INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY,
   direction TEXT NOT NULL CHECK (direction IN ('in','out')),
@@ -149,7 +175,7 @@ export function nextNumber(kind) {
   const key = `seq_${kind}`;
   const n = Number(getSetting(key, '0')) + 1;
   setSetting(key, n);
-  const prefix = { sale: 'S', purchase: 'P', service: 'C' }[kind];
+  const prefix = { sale: 'S', purchase: 'P', service: 'C', quote: 'PF' }[kind];
   return `${prefix}-${String(n).padStart(4, '0')}`;
 }
 

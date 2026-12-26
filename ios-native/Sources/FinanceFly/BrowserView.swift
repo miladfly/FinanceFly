@@ -66,7 +66,7 @@ struct BrowserView: View {
                 showQuick = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { model.perform(action) }
             }
-            .presentationDetents([.height(330)])
+            .presentationDetents([.height(420)])
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(30)
             .preferredColorScheme(model.dark ? .dark : .light)
@@ -163,6 +163,7 @@ final class BrowserModel: ObservableObject {
         case .pay: callApp("quick", "out")
         case .sale: navigate("/invoices/new?kind=sale")
         case .purchase: navigate("/invoices/new?kind=purchase")
+        case .quote: navigate("/quotes/new")
         }
     }
 
