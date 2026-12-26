@@ -41,7 +41,7 @@ export default function Login({ needsSetup, businessName, onDone, onChangeServer
         {err && <div className="alert-box"><Icon name="alert" size={16} /> {err}</div>}
         <Button type="submit" loading={busy} className="block">{needsSetup ? 'ساخت حساب و ورود' : 'ورود'}</Button>
         {onChangeServer && (
-          <div className="server-chip"><Icon name="building" size={15} /><span className="ltr">{getServer()}</span>
+          <div className="server-chip"><Icon name="building" size={15} /><span className="ltr">{getServer() || window.location.host}</span>
             <button type="button" className="link-btn" onClick={onChangeServer}>تغییر سرور</button></div>
         )}
       </form>

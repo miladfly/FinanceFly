@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { api, getServer, isNative, setToken } from './api.js';
+import { api, getServer, isNative, setToken, swiftApp } from './api.js';
 import ServerSetup from './pages/ServerSetup.jsx';
 import Icon from './components/Icon.jsx';
 import { Loading, useData } from './components/ui.jsx';
@@ -49,7 +49,7 @@ export default function App() {
   if (needServer) return <ServerSetup error={serverErr} onDone={() => { setServerErr(''); setAuth(null); setNeedServer(false); }} />;
   if (!auth) return <div className="boot"><Loading /></div>;
   const changeServer = () => { setToken(null); setNeedServer(true); };
-  if (!auth.user) return <Login needsSetup={auth.needsSetup} businessName={auth.business_name} onDone={check} onChangeServer={isNative() ? changeServer : null} />;
+  if (!auth.user) return <Login needsSetup={auth.needsSetup} businessName={auth.business_name} onDone={check} onChangeServer={isNative() ? changeServer : swiftApp() ? () => window.FinanceFlyNative.changeServer() : null} />;
   const logout = () => api.post('/auth/logout').catch(() => {}).finally(() => { setToken(null); check(); });
   return <Shell user={auth.user} onLogout={logout} />;
 }

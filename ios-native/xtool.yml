@@ -1,0 +1,6 @@
+version: 1
+# If installing fails with a bundle ID error, change this to something unique,
+# e.g. com.yourname.financefly
+bundleID: com.miladfly.financefly
+infoPath: Info.plist
+iconPath: Resources/AppIcon.png

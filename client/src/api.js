@@ -60,3 +60,6 @@ export const api = {
   patch: (u, b) => request('PATCH', u, b),
   del: (u) => request('DELETE', u),
 };
+
+/** The Swift iOS app (ios-native) injects window.FinanceFlyNative into the page. */
+export const swiftApp = () => typeof window !== 'undefined' && !!window.FinanceFlyNative;

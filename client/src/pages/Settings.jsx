@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, getServer, isNative } from '../api.js';
+import { api, getServer, isNative, swiftApp } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Button, Card, Field, Input, PageHeader, Textarea, refreshAll, useConfirm, useToast } from '../components/ui.jsx';
 
@@ -70,12 +70,13 @@ export default function Settings() {
           <div className="span-2"><Button type="submit" variant="soft">تغییر رمز</Button></div>
         </form>
       </Card>
-      {isNative() && (
+      {(isNative() || swiftApp()) && (
         <Card title="سرور" subtitle="این اپ اطلاعات را از این آدرس می‌گیرد">
           <div className="row gap-s wrap">
-            <span className="server-chip"><span className="ltr">{getServer()}</span></span>
+            <span className="server-chip"><span className="ltr">{swiftApp() ? window.location.origin : getServer()}</span></span>
             <Button variant="soft" icon="refresh" onClick={async () => {
               if (!(await confirm({ title: 'تغییر سرور', message: 'از حساب خارج می‌شوید و آدرس سرور جدید را وارد می‌کنید. ادامه می‌دهید؟', ok: 'ادامه' }))) return;
+              if (swiftApp()) { window.FinanceFlyNative.changeServer(); return; }
               localStorage.removeItem('ff-server'); localStorage.removeItem('ff-token'); window.location.reload();
             }}>تغییر آدرس سرور</Button>
           </div>

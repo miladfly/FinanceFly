@@ -45,7 +45,7 @@ docker compose up -d --build
 
 ## اپ iOS
 
-راهنمای کامل در [IOS.md](IOS.md) است: ساخت اپ با Xcode، تعیین آدرس سرور و راه جایگزین «Add to Home Screen» بدون مک.
+نسخه Swift قابل ساخت با xtool روی لینوکس در [ios-native](ios-native/README.md) است. راهنمای نسخه Capacitor/Xcode در [IOS.md](IOS.md) است: ساخت اپ با Xcode، تعیین آدرس سرور و راه جایگزین «Add to Home Screen» بدون مک.
 
 ## اجرا بدون Docker
 
