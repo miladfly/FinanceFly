@@ -245,7 +245,7 @@ struct MoreSheet: View {
                         rowLabel("خروج از حساب", "rectangle.portrait.and.arrow.right", .red)
                     }
                 } footer: {
-                    Text("FinanceFly \(appVersion)")
+                    Text("FinanceFly \(appVersion) · build 3 (rtl-fa)")
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
                 }
