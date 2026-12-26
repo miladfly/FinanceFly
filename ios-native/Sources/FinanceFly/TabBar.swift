@@ -194,63 +194,77 @@ struct MoreSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 14) {
-                        Text(String(model.username.prefix(1)).uppercased())
-                            .font(AppFont.font(.title2, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 54, height: 54)
-                            .background(Brand.gradient, in: Circle())
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(model.username.isEmpty ? "کاربر" : model.username).font(AppFont.font(.headline, weight: .semibold))
-                            Text(model.serverHost)
-                                .font(AppFont.font(.footnote))
-                                .foregroundStyle(.secondary)
+            // Pure SwiftUI (no List): UIKit table cells came out mirrored in this RTL app.
+            ScrollView {
+                VStack(spacing: 22) {
+                    group {
+                        HStack(spacing: 14) {
+                            Text(String(model.username.prefix(1)).uppercased())
+                                .font(AppFont.font(.title2, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 54, height: 54)
+                                .background(Brand.gradient, in: Circle())
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(model.username.isEmpty ? "کاربر" : model.username)
+                                    .font(AppFont.font(.headline, weight: .semibold))
+                                Text(model.serverHost)
+                                    .font(AppFont.font(.footnote))
+                                    .foregroundStyle(.secondary)
+                                    .environment(\.layoutDirection, .leftToRight)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    }
+
+                    section("حساب‌ها") {
+                        row("پیش‌فاکتورها", "doc.text.magnifyingglass", .teal, "/quotes")
+                        divider
+                        row("دریافت و پرداخت", "arrow.left.arrow.right", .green, "/payments")
+                        divider
+                        row("مشتریان و تامین‌کنندگان", "building.2.fill", .blue, "/parties")
+                        divider
+                        row("شرکا و تسهیم", "person.2.fill", .purple, "/partners")
+                        divider
+                        row("چک‌ها", "banknote.fill", .orange, "/cheques")
+                    }
+
+                    section("تنظیمات") {
+                        row("تنظیمات کسب‌وکار", "gearshape.fill", .gray, "/settings")
+                        divider
+                        toggleRow("تم تاریک", "moon.fill", .indigo,
+                                  Binding(get: { model.dark }, set: { model.setTheme(dark: $0) }))
+                        if lock.biometryAvailable {
+                            divider
+                            toggleRow("قفل و ورود با \(lock.biometryName)", lock.biometryIcon, .green,
+                                      Binding(get: { lock.enabled }, set: { setFaceID($0) }))
                         }
                     }
-                    .padding(.vertical, 4)
-                }
 
-                Section("حساب‌ها") {
-                    row("پیش‌فاکتورها", "doc.text.magnifyingglass", .teal, "/quotes")
-                    row("دریافت و پرداخت", "arrow.left.arrow.right", .green, "/payments")
-                    row("مشتریان و تامین‌کنندگان", "building.2.fill", .blue, "/parties")
-                    row("شرکا و تسهیم", "person.2.fill", .purple, "/partners")
-                    row("چک‌ها", "banknote.fill", .orange, "/cheques")
-                }
-
-                Section("تنظیمات") {
-                    row("تنظیمات کسب‌وکار", "gearshape.fill", .gray, "/settings")
-                    Toggle(isOn: Binding(get: { model.dark }, set: { model.setTheme(dark: $0) })) {
-                        rowLabel("تم تاریک", "moon.fill", .indigo)
-                    }
-                    if lock.biometryAvailable {
-                        Toggle(isOn: Binding(get: { lock.enabled }, set: { setFaceID($0) })) {
-                            rowLabel("قفل و ورود با \(lock.biometryName)", lock.biometryIcon, .green)
+                    VStack(spacing: 10) {
+                        group {
+                            actionRow("تغییر آدرس سرور", "server.rack", .teal, tint: .accentColor) {
+                                dismiss()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onChangeServer() }
+                            }
+                            divider
+                            actionRow("خروج از حساب", "rectangle.portrait.and.arrow.right", .red, tint: .red) {
+                                confirmLogout = true
+                            }
                         }
+                        Text("FinanceFly \(appVersion) · build 4")
+                            .font(AppFont.font(.footnote))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
                     }
                 }
-
-                Section {
-                    Button {
-                        dismiss()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onChangeServer() }
-                    } label: {
-                        rowLabel("تغییر آدرس سرور", "server.rack", .teal)
-                    }
-                    Button(role: .destructive) {
-                        confirmLogout = true
-                    } label: {
-                        rowLabel("خروج از حساب", "rectangle.portrait.and.arrow.right", .red)
-                    }
-                } footer: {
-                    Text("FinanceFly \(appVersion) · build 3 (rtl-fa)")
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
-                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
             }
-            .listStyle(.insetGrouped)
+            .background(Color(uiColor: .systemGroupedBackground))
+            .environment(\.layoutDirection, .rightToLeft)
             .navigationTitle("بیشتر")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -269,6 +283,28 @@ struct MoreSheet: View {
         .preferredColorScheme(model.dark ? .dark : .light)
     }
 
+    // MARK: grouped-list look, built from plain SwiftUI views
+
+    private func group<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 0, content: content)
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title)
+                .font(AppFont.font(.footnote))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+            group(content)
+        }
+    }
+
+    private var divider: some View {
+        Divider().padding(.leading, 58)
+    }
+
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     }
@@ -281,13 +317,43 @@ struct MoreSheet: View {
         } label: {
             HStack {
                 rowLabel(title, icon, color)
-                Spacer()
-                Image(systemName: "chevron.left")
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(RowPressStyle())
         .foregroundStyle(.primary)
+    }
+
+    private func toggleRow(_ title: String, _ icon: String, _ color: Color, _ isOn: Binding<Bool>) -> some View {
+        HStack {
+            rowLabel(title, icon, color)
+            Spacer(minLength: 8)
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .tint(.green)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 50)
+    }
+
+    private func actionRow(_ title: String, _ icon: String, _ color: Color, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                rowLabel(title, icon, color)
+                    .foregroundStyle(tint)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowPressStyle())
     }
 
     private func rowLabel(_ title: String, _ icon: String, _ color: Color) -> some View {
@@ -298,6 +364,7 @@ struct MoreSheet: View {
                 .frame(width: 30, height: 30)
                 .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(title)
+                .font(AppFont.font(.body))
         }
     }
 
@@ -313,5 +380,13 @@ struct MoreSheet: View {
             lock.enabled = false
             LoginStore.delete(server: model.serverHost)
         }
+    }
+}
+
+/// Highlights a row while it is pressed, like a table cell.
+struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? Color.primary.opacity(0.08) : .clear)
     }
 }
