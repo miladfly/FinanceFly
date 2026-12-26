@@ -4,3 +4,11 @@ data/
 *.db
 *.db-*
 .env
+
+# licensed font files are added on each machine, never committed
+client/public/fonts/*.woff2
+client/public/fonts/*.woff
+client/public/fonts/*.ttf
+client/public/fonts/*.otf
+ios-native/Resources/Fonts/*.ttf
+ios-native/Resources/Fonts/*.otf

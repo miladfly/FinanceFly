@@ -20,7 +20,9 @@ enum AppFont {
             }
         }
         // Prefer IRANSans if several fonts are present.
-        family = families.first { $0.lowercased().contains("iransans") } ?? families.first
+        family = families.first { $0 == "IRANSans" }
+            ?? families.first { $0.lowercased().contains("iransans") }
+            ?? families.first
         guard family != nil else { return }
 
         // UIKit parts (navigation bar of the "More" sheet, bar buttons).

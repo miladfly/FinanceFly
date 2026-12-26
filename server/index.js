@@ -57,9 +57,16 @@ function appFontsCss() {
     faces.get(weight).push({ f, ext });
   }
   let css = '';
+  // Files without "FaNum" draw English digits, so they skip 0-9; those digits then come from a FaNum
+  // face of the same weight, or from Vazirmatn FD (Persian digits) next in the font stack.
+  const NO_ASCII_DIGITS = 'U+0000-002F, U+003A-10FFFF';
   for (const [weight, list] of faces) {
-    const src = list.sort((a, b) => rank[a.ext] - rank[b.ext]).map(({ f, ext }) => `url('/fonts/${encodeURIComponent(f)}') format('${fmt[ext]}')`).join(', ');
-    css += `@font-face { font-family: 'IRANSans'; font-style: normal; font-weight: ${weight}; font-display: swap; src: ${src}; }\n`;
+    for (const fanum of [false, true]) {
+      const group = list.filter(({ f }) => /fa.?num/i.test(f) === fanum);
+      if (!group.length) continue;
+      const src = group.sort((a, b) => rank[a.ext] - rank[b.ext]).map(({ f, ext }) => `url('/fonts/${encodeURIComponent(f)}') format('${fmt[ext]}')`).join(', ');
+      css += `@font-face { font-family: 'IRANSans'; font-style: normal; font-weight: ${weight}; font-display: swap; src: ${src};${fanum ? '' : ` unicode-range: ${NO_ASCII_DIGITS};`} }\n`;
+    }
   }
   return `${css}html:root { --font: 'IRANSans', 'Vazirmatn FD', 'Vazirmatn', system-ui, sans-serif; }\n`;
 }
