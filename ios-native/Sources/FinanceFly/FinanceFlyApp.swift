@@ -10,6 +10,7 @@ struct FinanceFlyApp: App {
         WindowGroup {
             RootView()
                 .font(AppFont.font(.body))
+                .tint(Brand.accent)
         }
     }
 }
@@ -54,13 +55,31 @@ struct RootView: View {
     }
 }
 
+/// The same identity as the website: a deep money-green band, lime for "here / done", coral only for trouble.
 enum Brand {
-    static let indigo = Color(red: 0.388, green: 0.400, blue: 0.945)   // #6366f1
-    static let violet = Color(red: 0.310, green: 0.275, blue: 0.898)   // #4f46e5
-    static let cyan = Color(red: 0.024, green: 0.714, blue: 0.831)     // #06b6d4
-    static let background = Color(red: 0.957, green: 0.961, blue: 0.984)
-    static let gradient = LinearGradient(colors: [indigo, violet, Color(red: 0.055, green: 0.647, blue: 0.914)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+    /// the band behind the status bar, the logo tile, filled buttons by day
+    static let green = Color(red: 0.0, green: 0.275, blue: 0.235)             // #00463c
+    /// the band in the dark theme
+    static let bandNight = Color(red: 0.043, green: 0.188, blue: 0.161)       // #0b3029
+    /// the page ground in the dark theme
+    static let night = Color(red: 0.039, green: 0.078, blue: 0.071)           // #0a1412
+    static let lime = Color(red: 0.902, green: 0.961, blue: 0.784)            // #e6f5c8
+    static let coral = Color(red: 1.0, green: 0.435, blue: 0.349)             // #ff6f59
+    /// coral light enough to read on the green band
+    static let coralOnBand = Color(red: 1.0, green: 0.706, blue: 0.651)       // #ffb4a6
+    static let background = Color.white
+    /// text and icon tint: green by day, mint at night
+    static let accent = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.576, green: 0.859, blue: 0.718, alpha: 1)            // #93dbb7
+        : UIColor(red: 0.0, green: 0.275, blue: 0.235, alpha: 1) })
+    /// filled controls: green by day, lime at night ...
+    static let fill = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.839, green: 0.937, blue: 0.706, alpha: 1)            // #d6efb4
+        : UIColor(red: 0.0, green: 0.275, blue: 0.235, alpha: 1) })
+    /// ... with this ink on top of them
+    static let onFill = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.024, green: 0.169, blue: 0.145, alpha: 1)            // #062b25
+        : UIColor.white })
 }
 
 enum Haptics {
@@ -69,29 +88,46 @@ enum Haptics {
     static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
 
-/// The FinanceFly logo drawn natively (gradient tile with a rising line).
+/// The FinanceFly mark drawn natively: a green tile with a lime "F" and a dot (as favicon.svg, on a 64-unit grid).
+/// Drawn with Shapes, which right-to-left layout never mirrors.
 struct AppLogo: View {
     var body: some View {
-        GeometryReader { geo in
-            let s = min(geo.size.width, geo.size.height)
-            ZStack {
-                RoundedRectangle(cornerRadius: s * 0.25, style: .continuous)
-                    .fill(Brand.gradient)
-                Path { p in
-                    p.move(to: CGPoint(x: s * 0.28, y: s * 0.69))
-                    p.addLine(to: CGPoint(x: s * 0.47, y: s * 0.44))
-                    p.addLine(to: CGPoint(x: s * 0.59, y: s * 0.56))
-                    p.addLine(to: CGPoint(x: s * 0.75, y: s * 0.31))
-                }
-                .stroke(.white, style: StrokeStyle(lineWidth: s * 0.08, lineCap: .round, lineJoin: .round))
-                Circle()
-                    .fill(.white)
-                    .frame(width: s * 0.125, height: s * 0.125)
-                    .position(x: s * 0.75, y: s * 0.31)
-            }
-            .frame(width: s, height: s)
+        ZStack {
+            LogoTile().fill(Brand.green)
+            LogoGlyph().fill(Brand.lime)
         }
         .aspectRatio(1, contentMode: .fit)
-        .shadow(color: Brand.indigo.opacity(0.45), radius: 14, y: 8)
+    }
+}
+
+/// rounded square, 15/64 corner
+private struct LogoTile: Shape {
+    func path(in r: CGRect) -> Path {
+        let s = min(r.width, r.height)
+        return Path(roundedRect: CGRect(x: r.minX, y: r.minY, width: s, height: s), cornerRadius: s * 15 / 64, style: .continuous)
+    }
+}
+
+/// the strokes of the "F" (stem with a rising top arm, and the middle arm)
+private struct LogoF: Shape {
+    func path(in r: CGRect) -> Path {
+        let u = min(r.width, r.height) / 64
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + 22 * u, y: r.minY + 46 * u))
+        p.addLine(to: CGPoint(x: r.minX + 22 * u, y: r.minY + 20.5 * u))
+        p.addLine(to: CGPoint(x: r.minX + 42 * u, y: r.minY + 15.5 * u))
+        p.move(to: CGPoint(x: r.minX + 22 * u, y: r.minY + 33.5 * u))
+        p.addLine(to: CGPoint(x: r.minX + 34 * u, y: r.minY + 30.5 * u))
+        return p
+    }
+}
+
+/// the "F" outlined at its 7-unit width, plus the dot, as one fillable shape
+private struct LogoGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        let u = min(r.width, r.height) / 64
+        var p = LogoF().path(in: r).strokedPath(StrokeStyle(lineWidth: 7 * u, lineCap: .round, lineJoin: .round))
+        p.addEllipse(in: CGRect(x: r.minX + 38.5 * u, y: r.minY + 39.5 * u, width: 9 * u, height: 9 * u))
+        return p
     }
 }

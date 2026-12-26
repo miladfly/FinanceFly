@@ -41,7 +41,7 @@ export default function InvoiceView() {
             {inv.remaining > 0 && <Button variant={isPurchase ? 'soft-red' : 'success'} icon={isPurchase ? 'arrowOut' : 'arrowIn'} onClick={() => setPay(true)}>{isPurchase ? 'ثبت پرداخت' : 'ثبت دریافت'}</Button>}
             {!isNative() && <Button icon="print" onClick={print}>چاپ / ذخیره PDF</Button>}
             <Button variant="soft" icon="edit" onClick={() => nav(`/invoices/${id}/edit`)}>ویرایش</Button>
-            <Button variant="soft-red" icon="trash" onClick={() => setDel(true)}>{inv.contract_id ? 'لغو' : 'حذف'}</Button>
+            <Button variant="soft-danger" icon="trash" onClick={() => setDel(true)}>{inv.contract_id ? 'لغو' : 'حذف'}</Button>
           </>}
         </div>
       </div>

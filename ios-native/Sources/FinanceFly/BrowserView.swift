@@ -20,8 +20,19 @@ struct BrowserView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            (model.dark ? Color(red: 0.047, green: 0.055, blue: 0.102) : Brand.background)
-                .ignoresSafeArea()
+            // Behind the (transparent) web view. Once the page is up: the page's green bar continues upwards
+            // (pull to refresh shows green) and its ground downwards. Before that, and offline: all green.
+            Group {
+                if model.loadedOnce && !model.failed {
+                    VStack(spacing: 0) {
+                        model.dark ? Brand.bandNight : Brand.green
+                        model.dark ? Brand.night : Brand.background
+                    }
+                } else {
+                    model.dark ? Brand.bandNight : Brand.green
+                }
+            }
+            .ignoresSafeArea()
 
             WebViewContainer(url: url, model: model)
                 .ignoresSafeArea()
@@ -30,7 +41,7 @@ struct BrowserView: View {
             if model.loading && !model.loadedOnce && !model.failed {
                 VStack(spacing: 18) {
                     AppLogo().frame(width: 72, height: 72)
-                    ProgressView()
+                    ProgressView().tint(.white)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -268,27 +279,30 @@ private struct OfflineView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            // drawn on the green band (see BrowserView's background)
             Image(systemName: "wifi.exclamationmark")
                 .font(.system(size: 48, weight: .semibold))
-                .foregroundStyle(Brand.indigo)
+                .foregroundStyle(Brand.lime)
             Text("اتصال به سرور برقرار نشد")
                 .font(AppFont.font(.title2, weight: .bold))
+                .foregroundStyle(.white)
             Text(message)
                 .font(AppFont.font(.callout))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.78))
                 .multilineTextAlignment(.center)
             Text(server)
                 .font(.footnote.monospaced())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.6))
             Button(action: onRetry) {
                 Text("تلاش دوباره").bold()
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
-                    .foregroundStyle(.white)
-                    .background(Brand.gradient)
+                    .foregroundStyle(Brand.green)
+                    .background(Brand.lime)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             Button("تغییر آدرس سرور", action: onChangeServer)
+                .foregroundStyle(.white)
                 .padding(.top, 4)
         }
         .padding(28)
@@ -338,11 +352,14 @@ private struct WebViewContainer: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
+        // over-scrolling shows the native background (green above the page), not the page's own colour
+        webView.underPageBackgroundColor = .clear
         // Let the page handle the notch / home indicator itself (viewport-fit=cover + env(safe-area-inset-*)).
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.customUserAgent = nil
 
         let refresh = UIRefreshControl()
+        refresh.tintColor = .white // it spins over the green band
         refresh.addTarget(context.coordinator, action: #selector(Coordinator.pullToRefresh(_:)), for: .valueChanged)
         webView.scrollView.refreshControl = refresh
 

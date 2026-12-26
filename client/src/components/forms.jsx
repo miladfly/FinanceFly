@@ -5,7 +5,7 @@ import { Button, ComboBox, DatePicker, Field, Input, Modal, MoneyInput, Segmente
 import Icon from './Icon.jsx';
 import { METHOD_LABEL, PARTY_KIND, fmtDate, fmtMoney, todayIso, KIND_LABEL } from '../utils.js';
 
-const PALETTE = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444', '#84cc16'];
+const PALETTE = ['#00463c', '#1d5ea6', '#9a6a00', '#7a3e6d', '#0f7a78', '#3e5a66', '#5d6b1f', '#2d3b37'];
 
 function useSubmit(onClose) {
   const toast = useToast();

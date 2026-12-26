@@ -64,13 +64,13 @@ struct AppTabBar: View {
                     .font(AppFont.font(.caption2, size: 10.5, weight: on ? .bold : .medium))
                     .lineLimit(1)
             }
-            .foregroundStyle(on ? Brand.indigo : Color.secondary)
+            .foregroundStyle(on ? Brand.accent : Color.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
             .background {
                 if on {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Brand.indigo.opacity(0.13))
+                        .fill(Brand.accent.opacity(0.14))
                         .matchedGeometryEffect(id: "selection", in: ns)
                 }
             }
@@ -86,11 +86,11 @@ struct AppTabBar: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Brand.onFill)
                 .frame(width: 56, height: 56)
-                .background(Brand.gradient, in: Circle())
+                .background(Brand.fill, in: Circle())
                 .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
-                .shadow(color: Brand.indigo.opacity(0.55), radius: 12, y: 6)
+                .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
         }
         .buttonStyle(PressStyle())
         .offset(y: -12)
@@ -123,12 +123,12 @@ struct QuickSheet: View {
                 .font(AppFont.font(.title2, weight: .bold))
                 .padding(.top, 8)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                tile(.receive, "ثبت دریافتی", "پول از مشتری", "arrow.down.circle.fill", .green)
-                tile(.pay, "ثبت پرداختی", "به تامین‌کننده", "arrow.up.circle.fill", .red)
-                tile(.sale, "فاکتور فروش", "قطعه یا خدمات", "cart.fill.badge.plus", Brand.indigo)
-                tile(.purchase, "فاکتور خرید", "از تامین‌کننده", "shippingbox.fill", .orange)
+                tile(.receive, "ثبت دریافتی", "پول از مشتری", "arrow.down.circle.fill", Brand.accent)
+                tile(.pay, "ثبت پرداختی", "به تامین‌کننده", "arrow.up.circle.fill", Brand.accent)
+                tile(.sale, "فاکتور فروش", "قطعه یا خدمات", "cart.fill.badge.plus", Brand.accent)
+                tile(.purchase, "فاکتور خرید", "از تامین‌کننده", "shippingbox.fill", Brand.accent)
             }
-            wideTile(.quote, "پیش‌فاکتور", "قیمت پیشنهادی برای مشتری", "doc.text.magnifyingglass", .teal)
+            wideTile(.quote, "پیش‌فاکتور", "قیمت پیشنهادی برای مشتری", "doc.text.magnifyingglass", Brand.accent)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
@@ -143,9 +143,9 @@ struct QuickSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(color)
                     .frame(width: 44, height: 44)
-                    .background(color.gradient, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(AppFont.font(.headline, weight: .semibold)).foregroundStyle(.primary)
                     Text(subtitle).font(AppFont.font(.caption)).foregroundStyle(.secondary)
@@ -154,7 +154,7 @@ struct QuickSheet: View {
                 Image(systemName: "chevron.left").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .padding(14)
-            .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(color.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -167,9 +167,9 @@ struct QuickSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(color)
                     .frame(width: 44, height: 44)
-                    .background(color.gradient, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(AppFont.font(.headline, weight: .semibold)).foregroundStyle(.primary)
                     Text(subtitle).font(AppFont.font(.caption)).foregroundStyle(.secondary)
@@ -177,7 +177,7 @@ struct QuickSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(color.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -201,9 +201,9 @@ struct MoreSheet: View {
                         HStack(spacing: 14) {
                             Text(String(model.username.prefix(1)).uppercased())
                                 .font(AppFont.font(.title2, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Brand.onFill)
                                 .frame(width: 54, height: 54)
-                                .background(Brand.gradient, in: Circle())
+                                .background(Brand.fill, in: Circle())
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(model.username.isEmpty ? "کاربر" : model.username)
                                     .font(AppFont.font(.headline, weight: .semibold))
@@ -219,32 +219,32 @@ struct MoreSheet: View {
                     }
 
                     section("حساب‌ها") {
-                        row("پیش‌فاکتورها", "doc.text.magnifyingglass", .teal, "/quotes")
+                        row("پیش‌فاکتورها", "doc.text.magnifyingglass", Brand.accent, "/quotes")
                         divider
-                        row("دریافت و پرداخت", "arrow.left.arrow.right", .green, "/payments")
+                        row("دریافت و پرداخت", "arrow.left.arrow.right", Brand.accent, "/payments")
                         divider
-                        row("مشتریان و تامین‌کنندگان", "building.2.fill", .blue, "/parties")
+                        row("مشتریان و تامین‌کنندگان", "building.2.fill", Brand.accent, "/parties")
                         divider
-                        row("شرکا و تسهیم", "person.2.fill", .purple, "/partners")
+                        row("شرکا و تسهیم", "person.2.fill", Brand.accent, "/partners")
                         divider
-                        row("چک‌ها", "banknote.fill", .orange, "/cheques")
+                        row("چک‌ها", "banknote.fill", Brand.accent, "/cheques")
                     }
 
                     section("تنظیمات") {
-                        row("تنظیمات کسب‌وکار", "gearshape.fill", .gray, "/settings")
+                        row("تنظیمات کسب‌وکار", "gearshape.fill", Brand.accent, "/settings")
                         divider
-                        toggleRow("تم تاریک", "moon.fill", .indigo,
+                        toggleRow("تم تاریک", "moon.fill", Brand.accent,
                                   Binding(get: { model.dark }, set: { model.setTheme(dark: $0) }))
                         if lock.biometryAvailable {
                             divider
-                            toggleRow("قفل و ورود با \(lock.biometryName)", lock.biometryIcon, .green,
+                            toggleRow("قفل و ورود با \(lock.biometryName)", lock.biometryIcon, Brand.accent,
                                       Binding(get: { lock.enabled }, set: { setFaceID($0) }))
                         }
                     }
 
                     VStack(spacing: 10) {
                         group {
-                            actionRow("تغییر آدرس سرور", "server.rack", .teal, tint: .accentColor) {
+                            actionRow("تغییر آدرس سرور", "server.rack", Brand.accent, tint: Brand.accent) {
                                 dismiss()
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onChangeServer() }
                             }
@@ -253,7 +253,7 @@ struct MoreSheet: View {
                                 confirmLogout = true
                             }
                         }
-                        Text("FinanceFly \(appVersion) · build 4")
+                        Text("FinanceFly \(appVersion) · build 5")
                             .font(AppFont.font(.footnote))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
@@ -336,7 +336,7 @@ struct MoreSheet: View {
             Spacer(minLength: 8)
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .tint(.green)
+                .tint(Brand.accent)
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 50)
@@ -360,9 +360,9 @@ struct MoreSheet: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(color)
                 .frame(width: 30, height: 30)
-                .background(color.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(title)
                 .font(AppFont.font(.body))
         }

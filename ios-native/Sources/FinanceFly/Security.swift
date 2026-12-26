@@ -146,11 +146,7 @@ struct LockView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.09, green: 0.10, blue: 0.23), Color(red: 0.19, green: 0.18, blue: 0.51), Brand.indigo],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-            Circle().fill(Brand.cyan.opacity(0.25)).frame(width: 320).blur(radius: 90).offset(x: -120, y: -260)
-            Circle().fill(Brand.indigo.opacity(0.45)).frame(width: 300).blur(radius: 90).offset(x: 140, y: 260)
+            Brand.green.ignoresSafeArea()
 
             VStack(spacing: 22) {
                 Spacer()
@@ -159,7 +155,7 @@ struct LockView: View {
                     .scaleEffect(appeared ? 1 : 0.8)
                     .opacity(appeared ? 1 : 0)
                 Text("FinanceFly")
-                    .font(.system(size: 32, weight: .heavy, design: .rounded))
+                    .font(.system(size: 32, weight: .heavy))
                     .foregroundStyle(.white)
                 Text("برای ادامه، هویت خود را تأیید کنید")
                     .font(AppFont.font(.callout))
@@ -172,9 +168,8 @@ struct LockView: View {
                         .font(AppFont.font(.headline, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .foregroundStyle(Brand.indigo)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
+                        .foregroundStyle(Brand.green)
+                        .background(Brand.lime, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .padding(.horizontal, 28)
                 .padding(.bottom, 30)
@@ -194,7 +189,7 @@ struct LockView: View {
 struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            Brand.gradient.ignoresSafeArea()
+            Brand.green.ignoresSafeArea()
             AppLogo().frame(width: 84, height: 84)
         }
     }

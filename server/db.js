@@ -169,8 +169,10 @@ if (!getSetting('currency')) setSetting('currency', 'تومان');
 
 // Make sure there is always a "self" partner (the owner of the app)
 if (!db.prepare('SELECT id FROM partners WHERE is_self = 1').get()) {
-  db.prepare("INSERT INTO partners(name, is_self, color) VALUES ('خودم', 1, '#6366f1')").run();
+  db.prepare("INSERT INTO partners(name, is_self, color) VALUES ('خودم', 1, '#00463c')").run();
 }
+// the owner's colour followed the old indigo theme; move it to the new green unless it was changed by hand
+db.prepare("UPDATE partners SET color = '#00463c' WHERE is_self = 1 AND lower(color) = '#6366f1'").run();
 
 export function selfPartnerId() {
   return db.prepare('SELECT id FROM partners WHERE is_self = 1').get().id;

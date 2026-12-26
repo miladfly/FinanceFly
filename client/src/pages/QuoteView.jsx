@@ -54,7 +54,7 @@ export default function QuoteView() {
           {!converted && <Button variant="success" icon="check" loading={busy} onClick={convert}>تبدیل به فاکتور فروش</Button>}
           {!isNative() && <Button icon="print" onClick={print}>چاپ / ذخیره PDF</Button>}
           {!converted && <Button variant="soft" icon="edit" onClick={() => nav(`/quotes/${id}/edit`)}>ویرایش</Button>}
-          <Button variant="soft-red" icon="trash" onClick={remove}>حذف</Button>
+          <Button variant="soft-danger" icon="trash" onClick={remove}>حذف</Button>
         </div>
       </div>
 

@@ -79,7 +79,7 @@ function Shell({ user, onLogout }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('ff-theme', theme);
-    if (isNative()) import('@capacitor/status-bar').then(({ StatusBar, Style }) => StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light })).catch(() => {});
+    if (isNative()) import('@capacitor/status-bar').then(({ StatusBar, Style }) => StatusBar.setStyle({ style: Style.Dark })).catch(() => {});
   }, [theme]);
   if (settings.data) { window.__currency = settings.data.currency || 'تومان'; document.title = settings.data.business_name || 'FinanceFly'; }
 
@@ -113,7 +113,7 @@ function Shell({ user, onLogout }) {
           {swiftApp() ? (
           <header className="topbar app-bar">
             <div className="app-brand">
-              <img src={settings.data?.logo || '/favicon.svg'} alt="" />
+              <img src={settings.data?.logo || '/favicon.svg'} className={settings.data?.logo ? 'custom' : ''} alt="" />
               <div><strong>{settings.data?.business_name || 'FinanceFly'}</strong><span>{weekdayName(today)}، {fmtDateLong(today)}</span></div>
             </div>
           </header>

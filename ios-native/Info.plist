@@ -20,6 +20,11 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<!-- every screen has the green band at the top, so the status bar text is always white -->
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
+	<key>UIStatusBarStyle</key>
+	<string>UIStatusBarStyleLightContent</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>برای قفل اپ و ورود سریع به FinanceFly</string>
 	<key>NSLocalNetworkUsageDescription</key>

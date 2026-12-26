@@ -95,7 +95,7 @@ export default function PartyDetail() {
                     <td className="num">{e.debit ? fmtMoney(e.debit) : ''}</td>
                     <td className="num">{e.credit ? fmtMoney(e.credit) : ''}</td>
                     <td className="num"><b>{fmtMoney(Math.abs(e.balance))}</b></td>
-                    <td>{e.balance > 0 ? <span className="neg small">بد</span> : e.balance < 0 ? <span className="small amber">بس</span> : <span className="muted small">—</span>}</td>
+                    <td>{e.balance > 0 ? <span className="small">بد</span> : e.balance < 0 ? <span className="small amber">بس</span> : <span className="muted small">—</span>}</td>
                   </tr>
                 ))}
               </tbody>

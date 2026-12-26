@@ -61,7 +61,7 @@ export default function Invoices() {
                     <td><strong>{r.party_name}</strong>{r.contract_title && <div className="muted small">{r.contract_title}</div>}</td>
                     <td><span className={`kind kind-${r.kind}`}>{KIND_LABEL[r.kind]}</span></td>
                     <td className="num"><Money value={r.total} currency={false} /></td>
-                    <td className="num">{r.remaining ? <Money value={r.remaining} currency={false} className="neg" /> : '—'}</td>
+                    <td className="num">{r.remaining ? <Money value={r.remaining} currency={false} className={r.status.startsWith('overdue') ? 'neg' : ''} /> : '—'}</td>
                     <td><StatusBadge status={r.status} /></td>
                     <td className="actions" onClick={(e) => e.stopPropagation()}>
                       <Link className="icon-btn" to={`/invoices/${r.id}`} title="چاپ / مشاهده"><Icon name="print" size={16} /></Link>

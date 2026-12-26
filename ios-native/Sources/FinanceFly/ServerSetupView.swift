@@ -28,9 +28,8 @@ struct ServerSetupView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Brand.background, Color(red: 0.878, green: 0.906, blue: 1.0)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            // the green band, as on the website; the status bar stays white on it
+            Brand.green.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     AppLogo()
@@ -38,13 +37,14 @@ struct ServerSetupView: View {
                         .padding(.bottom, 6)
                     Text("اتصال به سرور")
                         .font(AppFont.font(.largeTitle, weight: .bold))
+                        .foregroundStyle(.white)
                     Text("آدرس سایتی را وارد کنید که FinanceFly روی آن نصب شده است. فقط یک بار لازم است.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.78))
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("آدرس سرور")
                             .font(AppFont.font(.subheadline, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.78))
                         TextField("https://finance.example.com", text: $address)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
@@ -53,34 +53,31 @@ struct ServerSetupView: View {
                             .onSubmit { Task { await connect() } }
                             .multilineTextAlignment(.leading)
                             .padding(14)
+                            .foregroundStyle(Color(red: 0.059, green: 0.137, blue: 0.118))
                             .background(Color.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(Brand.indigo.opacity(0.35), lineWidth: 1)
-                            )
                         Text("مثلاً finance.example.com — یا برای تست در شبکه خانه: http://192.168.1.10:3000")
                             .font(AppFont.font(.footnote))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.66))
                     }
 
                     if let errorText {
                         Label(errorText, systemImage: "exclamationmark.triangle.fill")
                             .font(AppFont.font(.callout))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Brand.coralOnBand)
                     }
 
                     Button {
                         Task { await connect() }
                     } label: {
                         HStack(spacing: 10) {
-                            if checking { ProgressView().tint(.white) }
+                            if checking { ProgressView().tint(Brand.green) }
                             Text(checking ? "در حال بررسی..." : "اتصال").bold()
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
-                        .foregroundStyle(.white)
-                        .background(Brand.gradient)
+                        .foregroundStyle(Brand.green)
+                        .background(Brand.lime)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .disabled(checking || address.trimmingCharacters(in: .whitespaces).isEmpty)
