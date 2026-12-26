@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { postNative, swiftApp } from './api.js';
 
 // A4 at 96 CSS px per inch: 210 x 297 mm = 794 x 1123 px. 8 mm margin = 30 px.
@@ -74,6 +75,36 @@ ${styles}
 }
 
 const isIOSBrowser = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * Safari on iPhone can only print the page itself, so the fit is measured ahead of time (on load,
+ * in a hidden A4 frame) and applied through --print-zoom by the page's print styles.
+ */
+export function usePrintFit(ready) {
+  useEffect(() => {
+    if (!ready || swiftApp() || !isIOSBrowser()) return undefined;
+    let frame;
+    const timer = setTimeout(() => {
+      const el = document.querySelector('.inv');
+      if (!el) return;
+      frame = document.createElement('iframe');
+      frame.setAttribute('aria-hidden', 'true');
+      Object.assign(frame.style, { position: 'fixed', left: '-10000px', top: '0', width: `${A4_W}px`, height: `${A4_H}px`, border: '0' });
+      document.body.appendChild(frame);
+      frame.onload = async () => {
+        const win = frame.contentWindow;
+        try { await win.__fitInvoice(); } catch { /* keep 1 */ }
+        const multi = win.document.documentElement.classList.contains('multi-page');
+        const zoom = multi ? '1' : (win.document.querySelector('.inv')?.style.zoom || '1');
+        document.documentElement.style.setProperty('--print-zoom', zoom);
+        frame.remove();
+        frame = null;
+      };
+      frame.srcdoc = invoicePrintHtml(el, document.title);
+    }, 700);
+    return () => { clearTimeout(timer); frame?.remove(); document.documentElement.style.removeProperty('--print-zoom'); };
+  }, [ready]);
+}
 
 /** Print the invoice on exactly one A4 page (app, desktop browsers; Safari on iPhone falls back to the page's print CSS). */
 export function printInvoice(title) {

@@ -659,7 +659,7 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
   box-shadow: inset 0 0 0 2px rgba(255,255,255,.9), inset 0 0 0 4px #059669;
 }
 .inv-stamp.void { border-color: #dc2626; color: #dc2626; box-shadow: inset 0 0 0 2px rgba(255,255,255,.9), inset 0 0 0 4px #dc2626; }
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) { /* never on paper: A4 is narrower than 760px */
   .inv-top { flex-direction: column; align-items: flex-start; padding: 20px; }
   .inv-title { text-align: start; }
   .inv-meta { grid-template-columns: 1fr 1fr; padding: 0 16px; }
@@ -732,3 +732,10 @@ html { -webkit-tap-highlight-color: transparent; }
 .face-login:active { transform: scale(.98); }
 .inv-quote { --brand: #0891b2; --brand-2: #6366f1; }
 .kind-quote { background: color-mix(in srgb, #0891b2 12%, transparent); color: #0e7490; }
+/* Safari on iPhone prints the page itself; usePrintFit sets --print-zoom so the invoice fits one A4 page */
+@media print {
+  .inv { zoom: var(--print-zoom, 1); }
+  /* nothing but the invoice on paper: no screen paddings (incl. the safe-area ones above) */
+  html, body, .shell, .main { min-height: 0 !important; }
+  .content, .page { padding: 0 !important; margin: 0 !important; animation: none !important; }
+}

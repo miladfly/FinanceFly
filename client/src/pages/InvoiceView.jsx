@@ -6,7 +6,7 @@ import { Badge, Button, Card, Loading, Money, StatusBadge, refreshAll, useData, 
 import { DeleteInvoiceModal, PaymentModal } from '../components/forms.jsx';
 import Icon from '../components/Icon.jsx';
 import { METHOD_LABEL, fmtDate, fmtDateLong, fmtMoney, moneyWords } from '../utils.js';
-import { printInvoice } from '../print.js';
+import { printInvoice, usePrintFit } from '../print.js';
 
 export const TITLE = { sale: 'فاکتور فروش', purchase: 'فاکتور خرید', service: 'صورتحساب خدمات', quote: 'پیش‌فاکتور' };
 const EN = { sale: 'SALES INVOICE', purchase: 'PURCHASE INVOICE', service: 'SERVICE INVOICE', quote: 'PROFORMA INVOICE' };
@@ -17,6 +17,7 @@ export default function InvoiceView() {
   const { settings } = useLookups();
   const [pay, setPay] = useState(false);
   const [del, setDel] = useState(false);
+  usePrintFit(inv && settings ? `${inv.id}-${inv.items?.length}-${settings.logo ? 1 : 0}` : null);
   const toast = useToast();
   const nav = useNavigate();
   if (!inv) return <Loading />;

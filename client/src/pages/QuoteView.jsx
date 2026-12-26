@@ -5,7 +5,7 @@ import { useLookups } from '../App.jsx';
 import { Button, Card, Loading, Money, Segmented, refreshAll, useConfirm, useData, useToast } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { fmtDate } from '../utils.js';
-import { printInvoice } from '../print.js';
+import { printInvoice, usePrintFit } from '../print.js';
 import { InvoicePaper } from './InvoiceView.jsx';
 import { QuoteBadge } from './Quotes.jsx';
 
@@ -17,6 +17,7 @@ export default function QuoteView() {
   const confirm = useConfirm();
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
+  usePrintFit(q && settings ? `${q.id}-${q.items?.length}-${settings.logo ? 1 : 0}` : null);
   if (!q) return <Loading />;
   const cost = q.items.reduce((s, i) => s + i.quantity * i.unit_cost, 0);
   const converted = !!q.invoice;
