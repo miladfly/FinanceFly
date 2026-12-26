@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
-import { api } from '../api.js';
+import { api, postNative } from '../api.js';
 import { MONTHS, WEEKDAYS, isoToJ, jToIso, monthLen, todayIso, fmtDate, fmtMoney, parseNumber, moneyWords, STATUS } from '../utils.js';
 
 // ---------- data hook ----------
@@ -150,7 +150,12 @@ export function Tabs({ value, onChange, items }) {
 }
 
 // ---------- modal ----------
+let openModals = 0;
 export function Modal({ title, children, onClose, footer, size = 'md', subtitle }) {
+  useEffect(() => {
+    openModals += 1; postNative({ action: 'modal', open: true });
+    return () => { openModals -= 1; if (openModals === 0) postNative({ action: 'modal', open: false }); };
+  }, []);
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose?.();
     document.addEventListener('keydown', h);

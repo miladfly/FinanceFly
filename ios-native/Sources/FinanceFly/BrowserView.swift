@@ -10,13 +10,20 @@ struct BrowserView: View {
     let onChangeServer: () -> Void
 
     @StateObject private var model = BrowserModel()
+    @ObservedObject private var lock = AppLock.shared
+    @State private var showQuick = false
+    @State private var showMore = false
+
+    private var showBar: Bool {
+        model.loggedIn && model.loadedOnce && !model.modalOpen && !model.failed
+    }
 
     var body: some View {
-        ZStack {
-            (model.dark ? Color(red: 0.06, green: 0.07, blue: 0.12) : Brand.background)
+        ZStack(alignment: .bottom) {
+            (model.dark ? Color(red: 0.047, green: 0.055, blue: 0.102) : Brand.background)
                 .ignoresSafeArea()
 
-            WebViewContainer(url: url, model: model, onChangeServer: onChangeServer)
+            WebViewContainer(url: url, model: model)
                 .ignoresSafeArea()
                 .opacity(model.failed ? 0 : 1)
 
@@ -25,6 +32,7 @@ struct BrowserView: View {
                     AppLogo().frame(width: 72, height: 72)
                     ProgressView()
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             if model.failed {
@@ -34,12 +42,51 @@ struct BrowserView: View {
                     onRetry: { model.reload() },
                     onChangeServer: onChangeServer
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+
+            if showBar {
+                AppTabBar(
+                    selected: AppTab.from(path: model.path),
+                    onSelect: { tab in
+                        if let path = tab.path { model.navigate(path) } else { showMore = true }
+                    },
+                    onPlus: { showQuick = true }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .environment(\.layoutDirection, .rightToLeft)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: showBar)
         .preferredColorScheme(model.dark ? .dark : .light)
+        .onAppear { model.onChangeServer = onChangeServer }
+        .sheet(isPresented: $showQuick) {
+            QuickSheet { action in
+                showQuick = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { model.perform(action) }
+            }
+            .presentationDetents([.height(330)])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(30)
+            .preferredColorScheme(model.dark ? .dark : .light)
+        }
+        .sheet(isPresented: $showMore) {
+            MoreSheet(model: model, lock: lock, onChangeServer: onChangeServer)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(30)
+        }
+        .alert("ورود با \(lock.biometryName)", isPresented: $model.showFaceOffer) {
+            Button("فعال شود") { model.acceptFaceIDOffer() }
+            Button("الان نه", role: .cancel) { model.declineFaceIDOffer() }
+        } message: {
+            Text("دفعه بعد بدون وارد کردن رمز و فقط با \(lock.biometryName) وارد شوید. اپ هم با \(lock.biometryName) قفل می‌شود.")
+        }
     }
 }
 
+/// State shared between SwiftUI and the web page, plus the native side of the JS bridge.
 @MainActor
 final class BrowserModel: ObservableObject {
     @Published var loading = true
@@ -47,8 +94,38 @@ final class BrowserModel: ObservableObject {
     @Published var failed = false
     @Published var errorText = ""
     @Published var dark = false
+    @Published var loggedIn = false
+    @Published var username = ""
+    @Published var path = "/"
+    @Published var modalOpen = false
+    @Published var showFaceOffer = false
+
     weak var webView: WKWebView?
     var startURL: URL?
+    var onChangeServer: (() -> Void)?
+    private var offeredLogin: SavedLogin?
+    /// After the user taps "logout", don't sign them straight back in.
+    private var suppressAutoLogin = false
+    private var pendingAutoLogin = false
+    private let lock = AppLock.shared
+    private var unlockObserver: NSObjectProtocol?
+
+    init() {
+        unlockObserver = NotificationCenter.default.addObserver(forName: AppLock.unlockedNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.afterUnlock() }
+        }
+    }
+
+    deinit {
+        if let unlockObserver { NotificationCenter.default.removeObserver(unlockObserver) }
+    }
+
+    var serverHost: String {
+        guard let startURL else { return "" }
+        var host = startURL.host ?? startURL.absoluteString
+        if let port = startURL.port { host += ":\(port)" }
+        return host
+    }
 
     func reload() {
         failed = false
@@ -58,6 +135,126 @@ final class BrowserModel: ObservableObject {
         } else if let startURL {
             webView?.load(URLRequest(url: startURL))
         }
+    }
+
+    // MARK: Calls into the page
+
+    private func js(_ code: String) {
+        webView?.evaluateJavaScript(code, completionHandler: nil)
+    }
+
+    private func literal(_ value: Any) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed),
+              let text = String(data: data, encoding: .utf8) else { return "null" }
+        return text
+    }
+
+    private func callApp(_ fn: String, _ arg: Any) {
+        js("window.FinanceFlyApp && window.FinanceFlyApp.\(fn) && window.FinanceFlyApp.\(fn)(\(literal(arg)))")
+    }
+
+    func navigate(_ path: String) { callApp("navigate", path) }
+    func setTheme(dark: Bool) { self.dark = dark; callApp("setTheme", dark ? "dark" : "light") }
+    func logout() { callApp("logout", "") }
+
+    func perform(_ action: QuickAction) {
+        switch action {
+        case .receive: callApp("quick", "in")
+        case .pay: callApp("quick", "out")
+        case .sale: navigate("/invoices/new?kind=sale")
+        case .purchase: navigate("/invoices/new?kind=purchase")
+        }
+    }
+
+    // MARK: Messages from the page
+
+    func handle(_ body: [String: Any]) {
+        guard let action = body["action"] as? String else { return }
+        switch action {
+        case "changeServer":
+            onChangeServer?()
+        case "theme":
+            dark = (body["value"] as? String) == "dark"
+        case "route":
+            path = body["path"] as? String ?? "/"
+        case "modal":
+            modalOpen = body["open"] as? Bool ?? false
+        case "auth":
+            loggedIn = body["loggedIn"] as? Bool ?? false
+            username = body["username"] as? String ?? ""
+        case "loginPage":
+            loggedIn = false
+            modalOpen = false
+            onLoginPage()
+        case "loggedIn":
+            if let u = body["username"] as? String, let p = body["password"] as? String {
+                onLoggedIn(SavedLogin(username: u, password: p))
+            }
+        case "loggedOut":
+            suppressAutoLogin = true
+        case "faceLogin":
+            Task { await faceLogin() }
+        case "faceLoginFailed":
+            LoginStore.delete(server: serverHost)
+        default:
+            break
+        }
+    }
+
+    // MARK: Face ID login
+
+    private func onLoginPage() {
+        guard LoginStore.load(server: serverHost) != nil else { return }
+        callApp("showFaceLogin", lock.biometryName)
+        if suppressAutoLogin { return }
+        if lock.locked {
+            pendingAutoLogin = true
+        } else {
+            Task { await faceLogin() }
+        }
+    }
+
+    private func afterUnlock() {
+        guard pendingAutoLogin else { return }
+        pendingAutoLogin = false
+        Task { await faceLogin() }
+    }
+
+    private func faceLogin() async {
+        guard let saved = LoginStore.load(server: serverHost) else { return }
+        if !lock.justUnlocked {
+            guard await lock.authenticate(reason: "ورود به FinanceFly") else { return }
+        }
+        callApp("login", ["username": saved.username, "password": saved.password])
+    }
+
+    private func onLoggedIn(_ login: SavedLogin) {
+        suppressAutoLogin = false
+        if lock.enabled {
+            LoginStore.save(login, server: serverHost)
+            return
+        }
+        let askedKey = "faceIDAsked-\(serverHost)"
+        guard lock.biometryAvailable, !UserDefaults.standard.bool(forKey: askedKey) else { return }
+        UserDefaults.standard.set(true, forKey: askedKey)
+        offeredLogin = login
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.showFaceOffer = true }
+    }
+
+    func acceptFaceIDOffer() {
+        guard let login = offeredLogin else { return }
+        offeredLogin = nil
+        Task {
+            if await lock.authenticate(reason: "فعال‌سازی ورود با \(lock.biometryName)") {
+                LoginStore.save(login, server: serverHost)
+                lock.enabled = true
+                Haptics.success()
+            }
+        }
+    }
+
+    func declineFaceIDOffer() {
+        offeredLogin = nil
     }
 }
 
@@ -120,10 +317,9 @@ private let bridgeScript = """
 private struct WebViewContainer: UIViewRepresentable {
     let url: URL
     let model: BrowserModel
-    let onChangeServer: () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(model: model, serverURL: url, onChangeServer: onChangeServer)
+        Coordinator(model: model, serverURL: url)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -177,14 +373,12 @@ private struct WebViewContainer: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
         let model: BrowserModel
         let serverURL: URL
-        let onChangeServer: () -> Void
         weak var webView: WKWebView?
         private var downloadFiles: [ObjectIdentifier: URL] = [:]
 
-        init(model: BrowserModel, serverURL: URL, onChangeServer: @escaping () -> Void) {
+        init(model: BrowserModel, serverURL: URL) {
             self.model = model
             self.serverURL = serverURL
-            self.onChangeServer = onChangeServer
         }
 
         @objc func pullToRefresh(_ sender: UIRefreshControl) {
@@ -196,16 +390,10 @@ private struct WebViewContainer: UIViewRepresentable {
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
-            switch action {
-            case "changeServer":
-                Task { @MainActor in self.onChangeServer() }
-            case "print":
+            if action == "print" {
                 printPage(title: body["title"] as? String ?? "FinanceFly")
-            case "theme":
-                let dark = (body["value"] as? String) == "dark"
-                Task { @MainActor in self.model.dark = dark }
-            default:
-                break
+            } else {
+                model.handle(body)
             }
         }
 

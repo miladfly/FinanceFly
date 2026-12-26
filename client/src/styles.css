@@ -702,3 +702,31 @@ html { -webkit-tap-highlight-color: transparent; }
 .server-setup { grid-template-columns: 1fr; background: var(--bg); }
 .setup-logo { border-radius: 18px; box-shadow: 0 12px 30px -12px rgba(79,70,229,.7); }
 .server-chip { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 6px 12px; font-size: .82rem; color: var(--text-2); }
+
+/* ============ Inside the iPhone app (Swift, ios-native) ============ */
+/* The app draws its own native tab bar and sheets, so the web page drops the sidebar and desktop top bar. */
+.swift-app { -webkit-tap-highlight-color: transparent; }
+.swift-app body { -webkit-touch-callout: none; overscroll-behavior-y: none; }
+.swift-app .sidebar, .swift-app .scrim { display: none !important; }
+.swift-app .main { margin-inline-start: 0; }
+.swift-app .content { padding: 14px 16px calc(120px + env(safe-area-inset-bottom)); }
+.swift-app .toasts { bottom: calc(112px + env(safe-area-inset-bottom)); left: 16px; right: 16px; }
+.swift-app .app-bar { padding: calc(8px + env(safe-area-inset-top)) 18px 10px; border-bottom-color: transparent; background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.app-brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.app-brand img { width: 36px; height: 36px; border-radius: 11px; object-fit: contain; background: var(--surface); box-shadow: 0 6px 16px -6px rgba(99,102,241,.55); }
+.app-brand strong { display: block; font-size: .98rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-brand span { display: block; font-size: .74rem; color: var(--text-2); }
+.swift-app .page-head h1 { font-size: 1.85rem; font-weight: 900; letter-spacing: -.01em; }
+.swift-app .page-head { margin-bottom: 4px; }
+.swift-app .card { border-radius: 22px; }
+.swift-app .btn { min-height: 44px; }
+.swift-app .modal { border-radius: 26px 26px 0 0; }
+.swift-app .modal-backdrop { padding: 0; align-items: end; }
+.swift-app .modal-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--border-strong); }
+.swift-app .modal-head { position: relative; padding-top: 24px; }
+.swift-app .auth-card { padding-top: calc(48px + env(safe-area-inset-top)); }
+.face-login {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 10px; padding: 12px;
+  border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--primary); font: inherit; font-weight: 700; cursor: pointer;
+}
+.face-login:active { transform: scale(.98); }

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { api, getServer } from '../api.js';
+import { useEffect, useState } from 'react';
+import { api, exposeToNative, getServer, postNative, swiftApp } from '../api.js';
 import { Button, Field, Input } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
@@ -7,12 +7,31 @@ export default function Login({ needsSetup, businessName, onDone, onChangeServer
   const [v, setV] = useState({ username: '', password: '', owner_name: '', business_name: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [face, setFace] = useState(null); // "Face ID" when the iPhone app has a saved login
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
     setErr(''); setBusy(true);
-    try { await api.post(needsSetup ? '/auth/setup' : '/auth/login', v); onDone(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try {
+      await api.post(needsSetup ? '/auth/setup' : '/auth/login', v);
+      postNative({ action: 'loggedIn', username: v.username, password: v.password });
+      onDone();
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
+  useEffect(() => {
+    if (!swiftApp() || needsSetup) return;
+    exposeToNative({
+      showFaceLogin: (name) => setFace(name || 'Face ID'),
+      login: async (creds) => {
+        setErr(''); setBusy(true);
+        try { await api.post('/auth/login', creds); onDone(); } catch (x) {
+          setFace(null); setErr('ورود خودکار ناموفق بود؛ رمز را دوباره وارد کنید.');
+          postNative({ action: 'faceLoginFailed' });
+        } finally { setBusy(false); }
+      },
+    });
+    postNative({ action: 'loginPage' });
+  }, [needsSetup]);
   return (
     <div className="auth">
       <div className="auth-art">
@@ -40,6 +59,11 @@ export default function Login({ needsSetup, businessName, onDone, onChangeServer
         <Field label="رمز عبور"><Input className="input ltr" type="password" value={v.password} onChange={set('password')} autoComplete={needsSetup ? 'new-password' : 'current-password'} required /></Field>
         {err && <div className="alert-box"><Icon name="alert" size={16} /> {err}</div>}
         <Button type="submit" loading={busy} className="block">{needsSetup ? 'ساخت حساب و ورود' : 'ورود'}</Button>
+        {face && !needsSetup && (
+          <button type="button" className="face-login" onClick={() => postNative({ action: 'faceLogin' })} disabled={busy}>
+            <Icon name="faceid" size={20} /> ورود با {face}
+          </button>
+        )}
         {onChangeServer && (
           <div className="server-chip"><Icon name="building" size={15} /><span className="ltr">{getServer() || window.location.host}</span>
             <button type="button" className="link-btn" onClick={onChangeServer}>تغییر سرور</button></div>

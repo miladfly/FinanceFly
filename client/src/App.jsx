@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { api, getServer, isNative, setToken, swiftApp } from './api.js';
+import { api, exposeToNative, getServer, isNative, postNative, setToken, swiftApp } from './api.js';
 import ServerSetup from './pages/ServerSetup.jsx';
 import Icon from './components/Icon.jsx';
 import { Loading, useData } from './components/ui.jsx';
@@ -50,7 +50,7 @@ export default function App() {
   if (!auth) return <div className="boot"><Loading /></div>;
   const changeServer = () => { setToken(null); setNeedServer(true); };
   if (!auth.user) return <Login needsSetup={auth.needsSetup} businessName={auth.business_name} onDone={check} onChangeServer={isNative() ? changeServer : swiftApp() ? () => window.FinanceFlyNative.changeServer() : null} />;
-  const logout = () => api.post('/auth/logout').catch(() => {}).finally(() => { setToken(null); check(); });
+  const logout = () => { postNative({ action: 'loggedOut' }); api.post('/auth/logout').catch(() => {}).finally(() => { setToken(null); check(); }); };
   return <Shell user={auth.user} onLogout={logout} />;
 }
 
@@ -63,7 +63,16 @@ function Shell({ user, onLogout }) {
   const [quick, setQuick] = useState(null);
   const loc = useLocation();
   const nav = useNavigate();
-  useEffect(() => setMenu(false), [loc.pathname]);
+  useEffect(() => { setMenu(false); postNative({ action: 'route', path: loc.pathname + loc.search }); }, [loc.pathname, loc.search]);
+  useEffect(() => {
+    postNative({ action: 'auth', loggedIn: true, username: user.username });
+    exposeToNative({
+      navigate: (path) => nav(path),
+      quick: (dir) => setQuick(dir === 'out' ? 'out' : 'in'),
+      setTheme: (t) => setTheme(t === 'dark' ? 'dark' : 'light'),
+      logout: () => onLogout(),
+    });
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('ff-theme', theme);
@@ -98,6 +107,14 @@ function Shell({ user, onLogout }) {
         </aside>
         <div className="scrim" onClick={() => setMenu(false)} />
         <main className="main">
+          {swiftApp() ? (
+          <header className="topbar app-bar">
+            <div className="app-brand">
+              <img src={settings.data?.logo || '/favicon.svg'} alt="" />
+              <div><strong>{settings.data?.business_name || 'FinanceFly'}</strong><span>{weekdayName(today)}، {fmtDateLong(today)}</span></div>
+            </div>
+          </header>
+          ) : (
           <header className="topbar">
             <button className="icon-btn mobile-only" onClick={() => setMenu(true)} aria-label="منو"><Icon name="menu" /></button>
             <div className="today"><Icon name="calendar" size={17} /><span>{weekdayName(today)}، {fmtDateLong(today)}</span></div>
@@ -110,6 +127,7 @@ function Shell({ user, onLogout }) {
               </button>
             </div>
           </header>
+          )}
           <div className="content" key={loc.pathname}>
             <Routes>
               <Route path="/" element={<Dashboard />} />

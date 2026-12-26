@@ -9,21 +9,41 @@ struct FinanceFlyApp: App {
     }
 }
 
-/// Shows the server-address screen until a server is saved, then the FinanceFly web app.
+/// Shows the server-address screen until a server is saved, then the app (behind the Face ID lock).
 struct RootView: View {
     @AppStorage("serverURL") private var serverURL: String = ""
     @AppStorage("lastServerURL") private var lastServerURL: String = ""
+    @StateObject private var lock = AppLock.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        if !serverURL.isEmpty, let url = URL(string: serverURL) {
-            BrowserView(url: url, onChangeServer: {
-                lastServerURL = serverURL
-                serverURL = ""
-            })
-            .id(serverURL)
-        } else {
-            ServerSetupView(initial: lastServerURL) { newURL in
-                serverURL = newURL
+        ZStack {
+            if !serverURL.isEmpty, let url = URL(string: serverURL) {
+                BrowserView(url: url, onChangeServer: {
+                    lastServerURL = serverURL
+                    serverURL = ""
+                })
+                .id(serverURL)
+            } else {
+                ServerSetupView(initial: lastServerURL) { newURL in
+                    serverURL = newURL
+                }
+            }
+
+            if lock.enabled && scenePhase != .active && !lock.locked {
+                PrivacyCover().transition(.opacity)
+            }
+            if lock.locked {
+                LockView(lock: lock)
+                    .transition(.opacity.combined(with: .scale(scale: 1.05)))
+                    .zIndex(10)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: lock.didEnterBackground()
+            case .active: lock.didBecomeActive()
+            default: break
             }
         }
     }
@@ -31,9 +51,17 @@ struct RootView: View {
 
 enum Brand {
     static let indigo = Color(red: 0.388, green: 0.400, blue: 0.945)   // #6366f1
+    static let violet = Color(red: 0.310, green: 0.275, blue: 0.898)   // #4f46e5
     static let cyan = Color(red: 0.024, green: 0.714, blue: 0.831)     // #06b6d4
     static let background = Color(red: 0.957, green: 0.961, blue: 0.984)
-    static let gradient = LinearGradient(colors: [indigo, cyan], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let gradient = LinearGradient(colors: [indigo, violet, Color(red: 0.055, green: 0.647, blue: 0.914)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+}
+
+enum Haptics {
+    static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func soft() { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
+    static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
 
 /// The FinanceFly logo drawn natively (gradient tile with a rising line).
