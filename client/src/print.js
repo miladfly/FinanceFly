@@ -8,37 +8,8 @@ const MARGIN = 30;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/**
- * Runs inside the print document as window.__fitInvoice(). Shrinks the invoice step by step
- * (down to 70%) so it fits on one A4 page. If it still does not fit, it is left at full size
- * and printed over several pages. Resolves to true for a single page.
- */
-const FIT_FN = `
-window.__fitInvoice = async function () {
-  try { await document.fonts.ready; } catch (e) {}
-  await Promise.all(Array.from(document.images).map(function (img) {
-    return img.complete ? null : new Promise(function (r) { img.onload = img.onerror = r; });
-  }));
-  var inv = document.querySelector('.inv');
-  var sheet = document.querySelector('.print-sheet');
-  if (!inv || !sheet) return true;
-  var page = ${A4_H}, MIN = 0.7, z = 1;
-  var height = function () { return sheet.getBoundingClientRect().height; };
-  inv.style.zoom = '';
-  document.documentElement.classList.remove('multi-page');
-  for (var k = 0; k < 10 && height() > page; k++) {
-    var avail = page - 2 * ${MARGIN};
-    var inner = height() - 2 * ${MARGIN};
-    z = Math.max(MIN, Math.floor(z * (avail / inner) * 0.995 * 1000) / 1000);
-    inv.style.zoom = String(z);
-    if (z === MIN) break;
-  }
-  if (height() <= page) return true;
-  inv.style.zoom = '';
-  document.documentElement.classList.add('multi-page');
-  return false;
-};
-`;
+// The print document loads /print-fit.js (client/public), which defines window.__fitInvoice():
+// it shrinks the invoice step by step (down to 70%) to fit one A4 page, otherwise prints several.
 
 /** A standalone A4 document holding only the invoice, with the app's styles. */
 export function invoicePrintHtml(el, title) {
@@ -68,7 +39,7 @@ ${styles}
     .inv-table tr, .inv-meta, .inv-parties, .inv-bottom, .inv-signs { break-inside: avoid; }
   }
 </style>
-<script>${FIT_FN}</script>
+<script src="${origin}/print-fit.js"></script>
 </head>
 <body><div class="print-sheet">${el.outerHTML}</div></body>
 </html>`;

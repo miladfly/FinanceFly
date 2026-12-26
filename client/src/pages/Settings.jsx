@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, getServer, isNative, swiftApp } from '../api.js';
+import { api, getServer, isNative, postNative, setToken, swiftApp } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Button, Card, Field, Input, PageHeader, Textarea, refreshAll, useConfirm, useToast } from '../components/ui.jsx';
 
 export default function Settings() {
   const { settings, reload } = useLookups();
   const [v, setV] = useState(settings);
-  const [pw, setPw] = useState({ current: '', next: '' });
+  const [pw, setPw] = useState({ current: '', next: '', again: '' });
+  const [user, setUser] = useState(null);
+  useEffect(() => { api.get('/auth/status').then((a) => setUser(a.user)).catch(() => {}); }, []);
   const toast = useToast();
   const confirm = useConfirm();
   const file = useRef(null);
@@ -29,11 +31,33 @@ export default function Settings() {
   useEffect(() => setV(settings), [settings]);
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const save = async (e) => { e.preventDefault(); try { await api.put('/settings', v); toast('تنظیمات ذخیره شد'); reload(); } catch (x) { toast(x.message, 'error'); } };
-  const changePw = async (e) => { e.preventDefault(); try { await api.post('/auth/password', pw); toast('رمز عبور تغییر کرد'); setPw({ current: '', next: '' }); } catch (x) { toast(x.message, 'error'); } };
+  const changePw = async (e) => {
+    e.preventDefault();
+    if (pw.next.length < 8) { toast('رمز جدید باید حداقل ۸ کاراکتر باشد', 'error'); return; }
+    if (pw.next !== pw.again) { toast('تکرار رمز جدید یکسان نیست', 'error'); return; }
+    try {
+      await api.post('/auth/password', { current: pw.current, next: pw.next });
+      // the iPhone app keeps the saved Face ID login in step with the new password
+      postNative({ action: 'loggedIn', username: user?.username, password: pw.next });
+      toast('رمز عبور تغییر کرد؛ بقیه دستگاه‌ها از حساب خارج شدند');
+      setPw({ current: '', next: '', again: '' });
+    } catch (x) { toast(x.message, 'error'); }
+  };
+  const logoutAll = async () => {
+    if (!(await confirm({ title: 'خروج از همه دستگاه‌ها', danger: true, ok: 'خروج از همه', message: 'همه مرورگرها و گوشی‌هایی که وارد حساب شده‌اند، از جمله همین دستگاه، خارج می‌شوند. ادامه می‌دهید؟' }))) return;
+    try {
+      postNative({ action: 'loggedOut' });
+      await api.post('/auth/logout-all');
+      setToken(null);
+      window.location.reload();
+    } catch (x) { toast(x.message, 'error'); }
+  };
   const restore = async (f) => {
     if (!f) return;
     if (!(await confirm({ title: 'بازیابی پشتیبان', danger: true, ok: 'بازیابی', message: 'همه اطلاعات فعلی با محتوای فایل پشتیبان جایگزین می‌شود. ادامه می‌دهید؟' }))) return;
-    try { await api.post('/restore', JSON.parse(await f.text())); toast('بازیابی انجام شد'); refreshAll(); setTimeout(() => window.location.reload(), 600); } catch (x) { toast(x.message, 'error'); }
+    let data;
+    try { data = JSON.parse(await f.text()); } catch { toast('فایل پشتیبان نامعتبر است', 'error'); return; }
+    try { await api.post('/restore', data); toast('بازیابی انجام شد؛ دوباره وارد شوید'); refreshAll(); setTimeout(() => window.location.reload(), 900); } catch (x) { toast(x.message, 'error'); }
   };
   return (
     <div className="page narrow">
@@ -66,9 +90,14 @@ export default function Settings() {
       <Card title="تغییر رمز عبور">
         <form className="form-grid" onSubmit={changePw}>
           <Field label="رمز فعلی"><Input type="password" className="input ltr" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
-          <Field label="رمز جدید"><Input type="password" className="input ltr" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
-          <div className="span-2"><Button type="submit" variant="soft">تغییر رمز</Button></div>
+          <Field label="رمز جدید" hint="حداقل ۸ کاراکتر"><Input type="password" className="input ltr" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+          <Field label="تکرار رمز جدید"><Input type="password" className="input ltr" autoComplete="new-password" value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
+          <div className="span-2 row gap-s wrap">
+            <Button type="submit" variant="soft">تغییر رمز</Button>
+            <Button type="button" variant="ghost" icon="logout" onClick={logoutAll}>خروج از همه دستگاه‌ها</Button>
+          </div>
         </form>
+        <p className="muted small" style={{ marginTop: 10 }}>با تغییر رمز، همه دستگاه‌های دیگر خودکار از حساب خارج می‌شوند.</p>
       </Card>
       {(isNative() || swiftApp()) && (
         <Card title="سرور" subtitle="این اپ اطلاعات را از این آدرس می‌گیرد">

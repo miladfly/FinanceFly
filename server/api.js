@@ -1,6 +1,6 @@
 import express from 'express';
 import { db, tx, getSetting, setSetting, nextNumber, selfPartnerId } from './db.js';
-import { hashPassword, verifyPassword, issue, clear, currentUser, requireAuth, loginThrottle, resetThrottle } from './auth.js';
+import { hashPassword, verifyPassword, checkLogin, issue, clear, currentUser, requireAuth, revokeSessions, loginThrottle, loginFailed, loginSucceeded, MIN_PASSWORD } from './auth.js';
 import { computeAllocations, invoiceStatus, partyBalances, partnerPositions } from './ledger.js';
 import { generateContractInvoices, contractShares, contractSchedule } from './generator.js';
 import { isoToJ, jMonthRange, addJMonths, periodKey, todayIso } from './jalali.js';
@@ -33,33 +33,43 @@ api.get('/auth/status', wrap((req) => {
 api.post('/auth/setup', wrap((req, res) => {
   if (db.prepare('SELECT COUNT(*) c FROM users').get().c > 0) bad('راه‌اندازی قبلاً انجام شده است');
   const { username, password, owner_name, business_name } = req.body;
-  if (!str(username) || !password || password.length < 6) bad('نام کاربری و رمز (حداقل ۶ کاراکتر) لازم است');
+  if (!str(username) || typeof password !== 'string' || password.length < MIN_PASSWORD) bad('نام کاربری و رمز (حداقل ۸ کاراکتر) لازم است');
+  if (str(username).length > 60 || password.length > 200) bad('نام کاربری یا رمز خیلی طولانی است');
   const r = db.prepare('INSERT INTO users(username, password_hash) VALUES (?, ?)').run(str(username), hashPassword(password));
   if (str(owner_name)) db.prepare('UPDATE partners SET name = ? WHERE is_self = 1').run(str(owner_name));
   if (str(business_name)) setSetting('business_name', str(business_name));
-  const token = issue(res, r.lastInsertRowid);
+  const token = issue(req, res, r.lastInsertRowid);
   return { ok: true, token };
 }));
 
 api.post('/auth/login', loginThrottle, wrap((req, res) => {
   const { username, password } = req.body;
-  const u = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
-  if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new HttpError(401, 'نام کاربری یا رمز عبور اشتباه است');
-  resetThrottle(req);
-  const token = issue(res, u.id);
+  const u = checkLogin(username, password);
+  if (!u) { loginFailed(req); throw new HttpError(401, 'نام کاربری یا رمز عبور اشتباه است'); }
+  loginSucceeded(req);
+  const token = issue(req, res, u.id);
   return { ok: true, token };
 }));
 
-api.post('/auth/logout', wrap((req, res) => { clear(res); return { ok: true }; }));
+api.post('/auth/logout', wrap((req, res) => { clear(req, res); return { ok: true }; }));
 
 api.use(requireAuth);
 
-api.post('/auth/password', wrap((req) => {
+api.post('/auth/password', wrap((req, res) => {
   const { current, next } = req.body;
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   if (!verifyPassword(String(current || ''), u.password_hash)) bad('رمز فعلی اشتباه است');
-  if (!next || next.length < 6) bad('رمز جدید باید حداقل ۶ کاراکتر باشد');
+  if (typeof next !== 'string' || next.length < MIN_PASSWORD) bad('رمز جدید باید حداقل ۸ کاراکتر باشد');
+  if (next.length > 200) bad('رمز جدید خیلی طولانی است');
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(next), u.id);
+  revokeSessions(u.id); // other browsers and phones must sign in with the new password
+  const token = issue(req, res, u.id);
+  return { ok: true, token };
+}));
+
+api.post('/auth/logout-all', wrap((req, res) => {
+  revokeSessions(req.user.id);
+  clear(req, res);
   return { ok: true };
 }));
 
@@ -614,25 +624,45 @@ api.get('/dashboard', wrap((req) => {
 }));
 
 // ---------- backup ----------
+const PRIVATE_SETTINGS = ['secret'];
 const TABLES = ['settings', 'users', 'parties', 'partners', 'contracts', 'contract_shares', 'invoices', 'invoice_items', 'payments', 'settlements', 'quotes', 'quote_items'];
 api.get('/backup', wrap((req, res) => {
   const data = { app: 'financefly', version: 1, exported_at: new Date().toISOString() };
   for (const t of TABLES) data[t] = db.prepare(`SELECT * FROM ${t}`).all();
+  // the session signing key never leaves the server: a leaked backup must not let anyone forge a login
+  data.settings = data.settings.filter((r) => !PRIVATE_SETTINGS.includes(r.key));
   res.setHeader('Content-Disposition', `attachment; filename="financefly-backup-${todayIso()}.json"`);
   res.json(data);
 }));
 api.post('/restore', wrap((req) => {
   const data = req.body;
-  if (data?.app !== 'financefly') bad('فایل پشتیبان نامعتبر است');
+  if (data?.app !== 'financefly' || typeof data !== 'object') bad('فایل پشتیبان نامعتبر است');
+  for (const t of TABLES) if (data[t] !== undefined && !Array.isArray(data[t])) bad('فایل پشتیبان نامعتبر است');
+  if (!Array.isArray(data.users) || !data.users.length) bad('فایل پشتیبان کاربری ندارد');
+  const keep = Object.fromEntries(PRIVATE_SETTINGS.map((k) => [k, getSetting(k)]));
   tx(() => {
     db.exec('PRAGMA defer_foreign_keys = ON');
     for (const t of [...TABLES].reverse()) db.prepare(`DELETE FROM ${t}`).run();
     for (const t of TABLES) {
+      // only real columns of the table: keys of the file are never put into the SQL text
+      const allowed = new Set(db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name));
       for (const row of data[t] || []) {
-        const cols = Object.keys(row);
-        db.prepare(`INSERT INTO ${t} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((c) => row[c]));
+        if (!row || typeof row !== 'object' || Array.isArray(row)) bad('فایل پشتیبان نامعتبر است');
+        if (t === 'settings' && PRIVATE_SETTINGS.includes(row.key)) continue;
+        const cols = Object.keys(row).filter((c) => allowed.has(c));
+        if (!cols.length) continue;
+        const vals = cols.map((c) => {
+          const v = row[c];
+          if (v === null || typeof v === 'number' || typeof v === 'string') return v;
+          if (typeof v === 'boolean') return v ? 1 : 0;
+          bad('فایل پشتیبان نامعتبر است');
+        });
+        db.prepare(`INSERT INTO ${t} (${cols.map((c) => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...vals);
       }
     }
+    for (const [k, v] of Object.entries(keep)) if (v) setSetting(k, v);
+    // sessions of the restored users start fresh
+    db.prepare('UPDATE users SET session_version = session_version + 1').run();
   });
   return { ok: true };
 }));

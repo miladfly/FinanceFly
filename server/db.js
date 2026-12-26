@@ -145,6 +145,11 @@ CREATE TABLE IF NOT EXISTS settlements (
 );
 `);
 
+// migration: session version (bumped on password change / sign out everywhere)
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'session_version')) {
+  db.exec('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0');
+}
+
 // migration: settlements recorded together with a received payment
 if (!db.prepare('PRAGMA table_info(settlements)').all().some((c) => c.name === 'payment_id')) {
   db.exec('ALTER TABLE settlements ADD COLUMN payment_id INTEGER REFERENCES payments(id) ON DELETE CASCADE');
