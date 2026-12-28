@@ -53,7 +53,7 @@ struct InvoiceDetailScreen: View {
         if let notes = inv.notes, !notes.isEmpty {
             Card {
                 Text("توضیحات").ff(.subheadline, .bold).foregroundStyle(Theme.ink)
-                Text(notes).ff(.subheadline).foregroundStyle(Theme.muted)
+                Text(Fmt.isolateNumbers(notes)).ff(.subheadline).foregroundStyle(Theme.muted)
             }
         }
         deleteButton(inv)

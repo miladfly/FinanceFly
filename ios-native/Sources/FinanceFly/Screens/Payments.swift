@@ -167,7 +167,7 @@ struct PaymentRow: View {
             if !applied.isEmpty { Text("بابت \(applied)").ff(.caption).foregroundStyle(Theme.muted).lineLimit(2) }
         }
         if let notes = payment.notes, !notes.isEmpty {
-            Text(notes).ff(.caption).foregroundStyle(Theme.muted)
+            Text(Fmt.isolateNumbers(notes)).ff(.caption).foregroundStyle(Theme.muted)
         }
     }
 }

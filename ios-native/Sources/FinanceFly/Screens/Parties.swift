@@ -145,7 +145,7 @@ struct PartyDetailScreen: View {
         if let notes = p.notes, !notes.isEmpty {
             Card {
                 Text("یادداشت").ff(.subheadline, .bold).foregroundStyle(Theme.ink)
-                Text(notes).ff(.subheadline).foregroundStyle(Theme.muted)
+                Text(Fmt.isolateNumbers(notes)).ff(.subheadline).foregroundStyle(Theme.muted)
             }
         }
     }
