@@ -166,14 +166,16 @@ public class MainActivity extends Activity {
     /* ---------- system ---------- */
 
     void applyBars() {
-        boolean green = setup != null || lockScreen != null; // whole screen is the green band
+        boolean full = setup != null || lockScreen != null; // the whole screen is navy
         Window w = getWindow();
-        w.setStatusBarColor(green ? Ui.GREEN : ui.band());
-        w.setNavigationBarColor(green ? Ui.GREEN : ui.ground());
-        root.setBackgroundColor(green ? Ui.GREEN : ui.band());
+        int top = full ? Ui.NAVY : ui.band();
+        w.setStatusBarColor(top);
+        w.setNavigationBarColor(full ? Ui.NAVY : ui.ground());
+        root.setBackgroundColor(top);
         View decor = w.getDecorView();
         int flags = decor.getSystemUiVisibility() & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        if (!green && !ui.dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        if (Ui.isLight(top)) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (!full && !ui.dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         decor.setSystemUiVisibility(flags);
     }
 

@@ -96,17 +96,17 @@ final class TabBar extends FrameLayout {
     }
 
     void restyle() {
-        GradientDrawable bg = ui.round(ui.dark ? 0xFF15241F : Color.WHITE, 28);
+        GradientDrawable bg = ui.round(ui.dark ? 0xFF1F2437 : Color.WHITE, 28);
         bg.setStroke(Math.max(1, ui.dp(0.7f)), ui.line());
         background.setBackground(bg);
         for (int i = 0; i < TABS.length; i++) style(i);
 
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(ui.fill());
+        circle.setColor(Ui.PEACH);
         circle.setStroke(ui.dp(1), 0x40FFFFFF);
         plus.setBackground(circle);
-        plus.setImageTintList(ColorStateList.valueOf(ui.onFill()));
+        plus.setImageTintList(ColorStateList.valueOf(Ui.NAVY));
     }
 
     private void style(int i) {

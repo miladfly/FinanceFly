@@ -40,6 +40,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.OutputStream;
+import java.util.Objects;
 
 /**
  * The FinanceFly web app from the user's server, with the native tab bar, saved fingerprint login,
@@ -298,7 +299,7 @@ final class BrowserScreen extends FrameLayout {
         }
         switch (m.optString("action")) {
             case "theme":
-                setDark("dark".equals(m.optString("value")));
+                setTheme("dark".equals(m.optString("value")), m.optString("bar"));
                 break;
             case "route":
                 bar.select(TabBar.tabFor(m.optString("path", "/")));
@@ -368,7 +369,7 @@ final class BrowserScreen extends FrameLayout {
     }
 
     void chooseTheme(boolean dark) {
-        setDark(dark);
+        setTheme(dark, ""); // the page sends its header colour right after
         callApp("setTheme", JSONObject.quote(dark ? "dark" : "light"));
     }
 
@@ -376,9 +377,11 @@ final class BrowserScreen extends FrameLayout {
         callApp("logout", "''");
     }
 
-    private void setDark(boolean dark) {
-        if (ui.dark == dark) return;
+    private void setTheme(boolean dark, String pageColor) {
+        Integer color = pageColor.matches("#[0-9a-fA-F]{6}") ? Color.parseColor(pageColor) : null;
+        if (ui.dark == dark && Objects.equals(ui.pageBar, color)) return;
         ui.dark = dark;
+        ui.pageBar = color;
         activity.prefs.edit().putBoolean("dark", dark).apply();
         activity.applyBars();
         setBackgroundColor(ui.band());
@@ -625,7 +628,7 @@ final class BrowserScreen extends FrameLayout {
         l.setBackgroundColor(ui.band());
         l.addView(new LogoView(activity), new LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)));
         ProgressBar spinner = new ProgressBar(activity);
-        spinner.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));
+        spinner.setIndeterminateTintList(ColorStateList.valueOf(ui.accent()));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(32), ui.dp(32));
         lp.topMargin = ui.dp(20);
         l.addView(spinner, lp);
@@ -635,11 +638,11 @@ final class BrowserScreen extends FrameLayout {
     private LinearLayout buildOffline() {
         LinearLayout l = ui.column();
         l.setGravity(Gravity.CENTER);
-        l.setBackgroundColor(Ui.GREEN);
+        l.setBackgroundColor(Ui.NAVY);
         l.setPadding(ui.dp(28), ui.dp(28), ui.dp(28), ui.dp(28));
         l.setClickable(true);
 
-        ImageView icon = ui.icon(R.drawable.ic_wifi_off, Ui.LIME);
+        ImageView icon = ui.icon(R.drawable.ic_wifi_off, Ui.PEACH);
         l.addView(icon, new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
         l.addView(centered(ui.text("اتصال به سرور برقرار نشد", 22, Color.WHITE, 700)), spaced(18));
         TextView message = centered(ui.text("", 15, Ui.alpha(Color.WHITE, 0.8f), 400));
@@ -650,8 +653,8 @@ final class BrowserScreen extends FrameLayout {
         address.setTypeface(Typeface.DEFAULT);
         l.addView(address, spaced(8));
 
-        TextView retry = centered(ui.text("تلاش دوباره", 16, Ui.GREEN, 700));
-        retry.setBackground(ui.pressable(ui.round(Ui.LIME, 14), 14));
+        TextView retry = centered(ui.text("تلاش دوباره", 16, Ui.NAVY, 700));
+        retry.setBackground(ui.pressable(ui.round(Ui.PEACH, 14), 14));
         retry.setPadding(0, ui.dp(14), 0, ui.dp(14));
         retry.setOnClickListener(v -> reload());
         l.addView(retry, spaced(22));

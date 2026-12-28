@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="green">#00463C</color>
+    <color name="navy">#2D3652</color>
+    <color name="peach">#F5C3A0</color>
 </resources>

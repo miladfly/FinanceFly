@@ -12,7 +12,7 @@ import android.widget.TextView;
 final class LockScreen extends FrameLayout {
     LockScreen(Context c, Ui ui, String methodName, Runnable unlock) {
         super(c);
-        setBackgroundColor(Ui.GREEN);
+        setBackgroundColor(Ui.NAVY);
         setClickable(true); // nothing underneath can be touched
         setElevation(ui.dp(40));
 
@@ -29,11 +29,11 @@ final class LockScreen extends FrameLayout {
 
         LinearLayout button = ui.row();
         button.setGravity(Gravity.CENTER);
-        button.setBackground(ui.pressable(ui.round(Ui.LIME, 18), 18));
+        button.setBackground(ui.pressable(ui.round(Ui.PEACH, 18), 18));
         button.setPadding(0, ui.dp(16), 0, ui.dp(16));
-        ImageView icon = ui.icon(R.drawable.ic_fingerprint, Ui.GREEN);
+        ImageView icon = ui.icon(R.drawable.ic_fingerprint, Ui.NAVY);
         button.addView(icon, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
-        TextView label = ui.text("باز کردن با " + methodName, 16.5f, Ui.GREEN, 700);
+        TextView label = ui.text("باز کردن با " + methodName, 16.5f, Ui.NAVY, 700);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMarginStart(ui.dp(10));

@@ -21,16 +21,16 @@ import java.nio.charset.StandardCharsets;
 
 /** Colours (the website's identity), sizes, fonts and small view builders. */
 final class Ui {
-    static final int GREEN = 0xFF00463C;       // the band, the logo tile, filled buttons by day
-    static final int BAND_NIGHT = 0xFF0B3029;  // the band in the dark theme
-    static final int NIGHT = 0xFF0A1412;       // the page ground in the dark theme
-    static final int LIME = 0xFFE6F5C8;
+    static final int NAVY = 0xFF2D3652;        // setup, lock and offline screens, the logo "F"
+    static final int NIGHT = 0xFF10131E;       // the page ground in the dark theme
+    static final int PEACH = 0xFFF5C3A0;       // the logo tile and the main button on navy
     static final int CORAL_ON_BAND = 0xFFFFB4A6;
-    static final int RED = 0xFFC2341D;
-    static final int INK = 0xFF0F231E;
+    static final int RED = 0xFFC0341D;
+    static final int INK = 0xFF1F2740;
 
     final Context ctx;
     boolean dark;
+    Integer pageBar; // the colour of the page's own header (its theme-color), once it has told us
     private final Typeface regular;
     private final Typeface medium;
     private final Typeface bold;
@@ -78,16 +78,21 @@ final class Ui {
         return weight >= 700 ? bold : weight >= 500 ? medium : regular;
     }
 
-    int accent() { return dark ? 0xFF93DBB7 : GREEN; }          // icons and selected items
-    int fill() { return dark ? 0xFFD6EFB4 : GREEN; }            // filled controls
-    int onFill() { return dark ? 0xFF062B25 : Color.WHITE; }    // ...and the ink on them
-    int band() { return dark ? BAND_NIGHT : GREEN; }
-    int ground() { return dark ? NIGHT : Color.WHITE; }
-    int sheet() { return dark ? 0xFF0E1A17 : 0xFFF1F4F2; }
-    int card() { return dark ? 0xFF172622 : Color.WHITE; }
-    int text() { return dark ? 0xFFEAF3EF : INK; }
-    int text2() { return dark ? 0xFF9DB1AA : 0xFF66756F; }
+    int accent() { return dark ? 0xFFAEBCF0 : 0xFF3B4A78; }     // icons and selected items
+    int fill() { return dark ? PEACH : 0xFF3B4A78; }            // filled controls
+    int onFill() { return dark ? NAVY : Color.WHITE; }          // ...and the ink on them
+    int band() { return pageBar != null ? pageBar : dark ? 0xFF191D2C : Color.WHITE; } // behind the status bar
+    int ground() { return dark ? NIGHT : 0xFFF4F5FA; }
+    int sheet() { return dark ? 0xFF151927 : 0xFFF4F5FA; }
+    int card() { return dark ? 0xFF1F2437 : Color.WHITE; }
+    int text() { return dark ? 0xFFE9EBF4 : INK; }
+    int text2() { return dark ? 0xFFABB2C8 : 0xFF656F88; }
     int line() { return dark ? 0x1FFFFFFF : 0x14000000; }
+
+    /** True when dark icons are needed on this background. */
+    static boolean isLight(int color) {
+        return (Color.red(color) * 299 + Color.green(color) * 587 + Color.blue(color) * 114) / 1000 > 160;
+    }
 
     int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));

@@ -6,7 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.View;
 
-/** The FinanceFly mark (as favicon.svg, on a 64-unit grid): a green tile with a lime "F" and a dot. */
+/** The FinanceFly mark (as favicon.svg, on a 64-unit grid): a peach tile with a navy "F" and a dot. */
 final class LogoView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -19,10 +19,10 @@ final class LogoView extends View {
     protected void onDraw(Canvas canvas) {
         float u = Math.min(getWidth(), getHeight()) / 64f;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Ui.GREEN);
+        paint.setColor(Ui.PEACH);
         canvas.drawRoundRect(0, 0, 64 * u, 64 * u, 15 * u, 15 * u, paint);
 
-        paint.setColor(Ui.LIME);
+        paint.setColor(Ui.NAVY);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(7 * u);
         paint.setStrokeCap(Paint.Cap.ROUND);

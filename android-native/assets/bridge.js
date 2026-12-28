@@ -15,7 +15,8 @@
 
   // keep the native bars in step with the page's light / dark theme
   function sendTheme() {
-    post({ action: 'theme', value: document.documentElement.getAttribute('data-theme') || 'light' });
+    var meta = document.querySelector('meta[name="theme-color"]');
+    post({ action: 'theme', value: document.documentElement.getAttribute('data-theme') || 'light', bar: meta ? meta.getAttribute('content') : '' });
   }
   function watchTheme() {
     sendTheme();

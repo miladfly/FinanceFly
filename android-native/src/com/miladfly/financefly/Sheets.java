@@ -299,7 +299,7 @@ final class Sheets {
         Switch sw = new Switch(ui.ctx);
         sw.setChecked(on);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new ColorStateList(states, new int[]{ui.accent(), ui.dark ? 0xFFB7C4C0 : 0xFFF4F4F4}));
+        sw.setThumbTintList(new ColorStateList(states, new int[]{ui.accent(), ui.dark ? 0xFFABB2C8 : 0xFFF4F4F4}));
         sw.setTrackTintList(new ColorStateList(states, new int[]{Ui.alpha(ui.accent(), 0.5f), Ui.alpha(ui.text2(), 0.45f)}));
         return sw;
     }

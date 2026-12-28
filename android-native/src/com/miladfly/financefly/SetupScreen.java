@@ -49,7 +49,7 @@ final class SetupScreen extends ScrollView {
         super(c);
         this.ui = ui;
         this.done = done;
-        setBackgroundColor(Ui.GREEN);
+        setBackgroundColor(Ui.NAVY);
         setFillViewport(true);
 
         LinearLayout body = ui.column();
@@ -69,7 +69,7 @@ final class SetupScreen extends ScrollView {
         address.setHint("https://finance.example.com");
         address.setText(initial);
         address.setTextColor(Ui.INK);
-        address.setHintTextColor(0xFF93A29D);
+        address.setHintTextColor(0xFF8B93AD);
         address.setTextSize(16);
         address.setBackground(ui.round(Color.WHITE, 12));
         address.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
@@ -91,10 +91,10 @@ final class SetupScreen extends ScrollView {
         error.setVisibility(GONE);
         body.addView(error, spaced(16));
 
-        button = ui.text("اتصال", 16.5f, Ui.GREEN, 700);
+        button = ui.text("اتصال", 16.5f, Ui.NAVY, 700);
         button.setGravity(Gravity.CENTER);
         button.setPadding(0, ui.dp(15), 0, ui.dp(15));
-        button.setBackground(ui.pressable(ui.round(Ui.LIME, 14), 14));
+        button.setBackground(ui.pressable(ui.round(Ui.PEACH, 14), 14));
         button.setOnClickListener(v -> connect());
         body.addView(button, spaced(20));
         addView(body);
