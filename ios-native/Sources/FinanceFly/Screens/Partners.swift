@@ -68,7 +68,7 @@ struct PartnersScreen: View {
         let net = p.net ?? 0
         return Card(spacing: 9) {
             HStack(spacing: 11) {
-                Initial(name: p.name, color: Color(web: p.color) ?? Theme.muted)
+                Initial(name: p.name, color: Color(web: p.color))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(p.name).ff(.headline, .bold).foregroundStyle(Theme.ink)
@@ -170,7 +170,7 @@ struct PartnerEditor: View {
                             color = c
                         } label: {
                             Circle()
-                                .fill(Color(web: c) ?? .gray)
+                                .fill(Color(web: c))
                                 .frame(width: 32, height: 32)
                                 .overlay {
                                     if color.lowercased() == c { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(.white) }

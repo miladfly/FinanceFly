@@ -29,7 +29,7 @@ a = '.onAppear { updateCover(scenePhase) }'
 assert a in s
 open(p, 'w').write(s.replace(a, a + '\n        .task { await ScreenshotDriver.run(model) }'))
 PY
-xcrun --sdk iphonesimulator swiftc -parse-as-library -swift-version 5 -target arm64-apple-ios17.0-simulator \
+xcrun --sdk iphonesimulator swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-ios17.0-simulator" \
   -module-name FinanceFly $(find "$OUT/src" -name '*.swift' | sort) -o "$APP/FinanceFly" >"$OUT/swiftc.log" 2>&1 \
   || { note build "$(grep -E 'error:' "$OUT/swiftc.log" | head -c 5000)"; kill $SERVER_PID; exit 1; }
 python3 - ios-native/Info.plist "$APP/Info.plist" <<'PY'

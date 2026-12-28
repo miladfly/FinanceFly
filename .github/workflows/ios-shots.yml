@@ -3,7 +3,7 @@ name: ios-shots
 on:
   push:
     branches: [claude/festive-lamport-b6lg74]
-    paths: [.ci-shots/**, .github/workflows/ios-shots.yml]
+    paths: [ios-native/**, .ci-shots/**, .github/workflows/ios-shots.yml]
 permissions:
   contents: read
   checks: write
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   shots:
-    runs-on: macos-26
+    runs-on: macos-26-intel # Intel runners: the Apple silicon queue is full
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
