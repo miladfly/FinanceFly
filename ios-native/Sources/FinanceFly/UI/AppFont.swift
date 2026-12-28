@@ -21,7 +21,8 @@ enum AppFont {
         }
         // Prefer IRANSans if several fonts are present.
         family = families.first { $0 == "IRANSans" }
-            ?? families.first { $0.lowercased().contains("iransans") }
+            // the shortest name is the main family when some weights are packaged as families of their own
+            ?? families.filter { $0.lowercased().contains("iransans") }.min { $0.count < $1.count }
             ?? families.first
         guard family != nil else { return }
 

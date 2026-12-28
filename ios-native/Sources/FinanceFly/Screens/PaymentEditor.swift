@@ -21,6 +21,8 @@ struct PaymentEditor: View {
     @State private var chequeStatus = "pending"
     @State private var notes = ""
     @State private var rows: [Invoice] = []
+    /// the party whose invoices are in `rows`; until they arrive nothing is known about its debts
+    @State private var loadedParty: Int?
     @State private var settleOn = false
     @State private var customAmounts: [Int: Double] = [:]
     @State private var excluded: Set<Int> = []
@@ -34,7 +36,10 @@ struct PaymentEditor: View {
     private var selected: Invoice? { open.first { $0.id == invoiceId } }
     private var owedAll: Double { open.reduce(0) { $0 + $1.owed } }
     private var holder: Int { partner ?? model.selfPartner?.id ?? 0 }
-    private var plan: [PlanLine] { editing == nil ? PaymentRules.plan(open: open, selected: invoiceId, amount: amount) : [] }
+    private var plan: [PlanLine] {
+        guard editing == nil, party != nil, loadedParty == party else { return [] }
+        return PaymentRules.plan(open: open, selected: invoiceId, amount: amount)
+    }
     /// the invoice whose partner shares apply: the first one this amount pays, else the chosen or oldest open one
     private var shareInvoice: Invoice? { plan.first?.invoice ?? selected ?? open.first { $0.owed > 0 } }
     private var proposals: [Proposal] {
@@ -64,8 +69,11 @@ struct PaymentEditor: View {
             if !proposals.isEmpty { settlementSection }
             TextBox(label: "توضیحات", text: $notes, lines: 2)
         }
-        .onAppear(perform: fill)
-        .task(id: party) { await loadInvoices() }
+        .task {
+            fill()
+            await loadInvoices()
+        }
+        .onChange(of: party) { _, _ in Task { await loadInvoices() } }
         .onChange(of: [amount, Double(holder), Double(shareInvoice?.id ?? 0)]) { _, _ in
             customAmounts = [:]
             excluded = []
@@ -237,9 +245,13 @@ struct PaymentEditor: View {
     }
 
     private func loadInvoices() async {
-        guard let party else { rows = []; return }
+        loadedParty = nil
+        guard let wanted = party else { rows = []; return }
         do {
-            rows = try await model.get("/invoices?party_id=\(party)")
+            let list: [Invoice] = try await model.get("/invoices?party_id=\(wanted)")
+            guard wanted == party else { return } // another party was picked meanwhile
+            rows = list
+            loadedParty = wanted
         } catch is CancellationError {
         } catch {
             self.error = error.localizedDescription
