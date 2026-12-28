@@ -47,6 +47,28 @@ export function periodLabel(key) {
   const [y, m] = key.split('-').map(Number);
   return `${MONTHS[m - 1]} ${y}`;
 }
+export function addJMonths(jy, jm, n) {
+  const idx = jy * 12 + jm - 1 + n;
+  return { jy: Math.floor(idx / 12), jm: (idx % 12) + 1 };
+}
+/** The months a contract bill pays for: «آبان», or «مهر تا آذر» for longer periods. */
+export function workMonths(key, interval = 1, thisYear) {
+  const [jy, jm] = key.split('-').map(Number);
+  const name = (x) => (x.jy === thisYear ? MONTHS[x.jm - 1] : `${MONTHS[x.jm - 1]} ${x.jy}`);
+  const last = addJMonths(jy, jm, interval - 1);
+  return interval > 1 ? `${name({ jy, jm })} تا ${name(last)}` : name({ jy, jm });
+}
+/** Same rule as the server (generator.js): work period `k` of a contract and the day it is billed. */
+export function contractBill(start, billingDay, interval, k = 0) {
+  const s = isoToJ(start);
+  const work = addJMonths(s.jy, s.jm, k * interval);
+  const pay = addJMonths(work.jy, work.jm, interval);
+  return {
+    period_key: `${work.jy}-${pad(work.jm)}`,
+    from: jToIso(work.jy, work.jm, Math.min(s.jd, monthLen(work.jy, work.jm))),
+    date: jToIso(pay.jy, pay.jm, Math.min(billingDay, monthLen(pay.jy, pay.jm))),
+  };
+}
 
 export function fmtMoney(n) {
   if (n === null || n === undefined || Number.isNaN(n)) return '—';

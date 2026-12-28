@@ -5,7 +5,7 @@ import { Badge, Button, Empty, Loading, Money, PageHeader, StatusBadge, Tabs, re
 import { ContractModal, DeleteContractModal } from '../components/forms.jsx';
 import Icon from '../components/Icon.jsx';
 import { useLookups } from '../App.jsx';
-import { fmtDate, fmtMoney } from '../utils.js';
+import { fmtDate, fmtMoney, isoToJ, todayIso, workMonths } from '../utils.js';
 
 const INTERVAL = { 1: 'ماهانه', 2: 'هر ۲ ماه', 3: 'سه‌ماهه', 6: 'شش‌ماهه', 12: 'سالانه' };
 
@@ -26,7 +26,7 @@ export default function Contracts() {
   const outstanding = data.reduce((s, c) => s + c.outstanding, 0);
 
   const remove = async (c) => {
-    if (c.invoices_count) { setDel(c); return; } // stop it, or delete it with its invoices
+    if (c.invoices_count || c.running) { setDel(c); return; } // stop it, or delete it with its invoices
     const ok = await confirm({ title: 'حذف قرارداد', danger: true, ok: 'حذف', message: 'قرارداد حذف شود؟' });
     if (!ok) return;
     await api.del(`/contracts/${c.id}`);
@@ -35,7 +35,7 @@ export default function Contracts() {
 
   return (
     <div className="page">
-      <PageHeader title="قراردادهای IT" subtitle="صورتحساب هر قرارداد در روز سررسیدش (تقویم شمسی) خودکار صادر و شرکت بدهکار می‌شود"
+      <PageHeader title="قراردادهای IT" subtitle="اول کار انجام می‌شود، بعد صورتحساب: هر دوره در روز سررسیدِ بعد از آن خودکار صادر و شرکت بدهکار می‌شود"
         actions={<Button icon="plus" onClick={() => setModal({})}>قرارداد جدید</Button>} />
       <div className="mini-stats">
         <div><span>قرارداد فعال</span><b>{active.length}</b></div>
@@ -60,7 +60,7 @@ export default function Contracts() {
               </header>
               <div className="c-amount"><Money value={c.amount} /><span className="muted small"> / {INTERVAL[c.interval_months]}</span></div>
               <div className="c-meta">
-                <span><Icon name="calendar" size={14} /> سررسید: {c.billing_day} ام هر {c.interval_months === 1 ? 'ماه' : 'دوره'}</span>
+                <span><Icon name="calendar" size={14} /> سررسید: {c.billing_day} امِ ماهِ بعد از {c.interval_months === 1 ? 'کار' : 'هر دوره'}</span>
                 <span><Icon name="wallet" size={14} /> واریز به: {c.receiver_name || '—'}</span>
                 <span><Icon name="clock" size={14} /> از {fmtDate(c.start_date)}{c.end_date ? ` تا ${fmtDate(c.end_date)}` : ''}</span>
               </div>
@@ -70,8 +70,8 @@ export default function Contracts() {
               </div>
               <footer>
                 <div>
-                  {c.current_status ? <StatusBadge status={c.current_status} /> : <Badge tone="gray">بدون صورتحساب این ماه</Badge>}
-                  {c.next_date && <div className="muted small mt-xs">صورتحساب بعدی: {fmtDate(c.next_date)}</div>}
+                  {c.current_status ? <StatusBadge status={c.current_status} /> : <Badge tone="gray">این ماه سررسیدی ندارد</Badge>}
+                  {c.next_date && <div className="muted small mt-xs">سررسید بعدی: {fmtDate(c.next_date)} · بابت {workMonths(c.next_period, c.interval_months, isoToJ(todayIso()).jy)}</div>}
                 </div>
                 <div className="c-due">
                   {c.outstanding > 0 ? <><small>{c.unpaid_count} دوره باز</small><Money value={c.outstanding} className="neg" /></> : <Badge tone="green" dot>بدون بدهی</Badge>}

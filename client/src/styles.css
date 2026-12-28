@@ -435,6 +435,8 @@ textarea.input { height: auto; padding: 10px 13px; resize: vertical; }
 .sub-title.between { justify-content: space-between; }
 .sub-title.between > span { display: flex; align-items: center; gap: 8px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--text-2); cursor: pointer; }
+.bill-preview { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: .86rem; line-height: 1.8; color: var(--text-2); }
+.bill-preview svg { flex: none; margin-top: 4px; }
 .check input { accent-color: var(--primary); width: 17px; height: 17px; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
 .swatches button { width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
@@ -749,6 +751,7 @@ textarea.input { height: auto; padding: 10px 13px; resize: vertical; }
   .mday:nth-child(n + 17) { border-top: 1px solid var(--border); }
   .crow { grid-template-columns: 12px minmax(0, 1fr) auto; }
   .crow-act { grid-column: 2 / -1; text-align: start; }
+  .crow-main span { white-space: normal; }
   .crow-act:empty { display: none; }
   .card { padding: 16px; }
   .table-wrap { margin: 0 -16px; padding: 0 16px; }

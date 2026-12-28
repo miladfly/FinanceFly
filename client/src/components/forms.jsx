@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Button, ComboBox, DatePicker, Field, Input, Modal, MoneyInput, Segmented, Select, Textarea, refreshAll, useConfirm, useForm, useToast, Money } from './ui.jsx';
 import Icon from './Icon.jsx';
-import { METHOD_LABEL, PARTY_KIND, fmtDate, fmtMoney, periodLabel, todayIso, KIND_LABEL } from '../utils.js';
+import { METHOD_LABEL, PARTY_KIND, fmtDate, fmtMoney, periodLabel, todayIso, KIND_LABEL, contractBill, workMonths } from '../utils.js';
 
 const PALETTE = ['#00463c', '#1d5ea6', '#9a6a00', '#7a3e6d', '#0f7a78', '#3e5a66', '#5d6b1f', '#2d3b37'];
 
@@ -159,7 +159,7 @@ export function PaymentModal({ payment, direction = 'in', partyId, invoiceId, am
         <Field label="بابت فاکتور" span={2} hint="اگر خالی بماند، به قدیمی‌ترین بدهی‌ها می‌خورد. ماه‌های یک قرارداد همیشه به ترتیب، از قدیمی‌ترین، تسویه می‌شوند.">
           <Select value={v.invoice_id} onChange={(x) => { set('invoice_id', x); const inv = openInvoices.find((i) => i.id === Number(x)); if (inv && !v.amount) set('amount', inv.remaining); if (inv?.receiver_partner_id && v.direction === 'in') set('partner_id', inv.receiver_partner_id); }}
             placeholder="— تخصیص خودکار —"
-            options={byOldest.map((i) => ({ value: i.id, label: `${i.period_key ? `${periodLabel(i.period_key)} — ${i.contract_title || KIND_LABEL[i.kind]}` : `${KIND_LABEL[i.kind]} ${i.number || ''} — ${fmtDate(i.date)}`} — مانده ${fmtMoney(i.remaining)}` }))} />
+            options={byOldest.map((i) => ({ value: i.id, label: `${i.period_key ? `کارکرد ${periodLabel(i.period_key)} — ${i.contract_title || KIND_LABEL[i.kind]}` : `${KIND_LABEL[i.kind]} ${i.number || ''} — ${fmtDate(i.date)}`} — مانده ${fmtMoney(i.remaining)}` }))} />
         </Field>
         <Field label="مبلغ *" span={2}>
           <MoneyInput value={v.amount} onChange={(x) => set('amount', x)} />
@@ -289,19 +289,36 @@ export function ContractModal({ contract, partyId, onClose }) {
     run(() => (contract ? api.put(`/contracts/${contract.id}`, body) : api.post('/contracts', body)), 'قرارداد ذخیره شد');
   };
   const amount = Number(v.amount || 0);
+  // what saving will do: the first bill, and for a new contract how many are already due
+  const bill = (k) => contractBill(v.start_date, v.billing_day, v.interval_months, k);
+  const first = v.start_date ? bill(0) : null;
+  const ended = (b) => v.end_date && b.from >= v.end_date;
+  let dueNow = 0;
+  if (first && !contract && v.active) {
+    while (dueNow < 1200 && bill(dueNow).date <= todayIso() && !ended(bill(dueNow))) dueNow++;
+  }
   return (
-    <Modal size="lg" title={contract ? 'ویرایش قرارداد' : 'قرارداد جدید'} subtitle="صورتحساب هر دوره در روز سررسید (تقویم شمسی) به‌طور خودکار صادر می‌شود" onClose={onClose}
+    <Modal size="lg" title={contract ? 'ویرایش قرارداد' : 'قرارداد جدید'} subtitle="هر دوره بعد از انجام کار، در روز سررسید (تقویم شمسی) خودکار صورتحساب می‌شود" onClose={onClose}
       footer={<><Button variant="ghost" onClick={onClose}>انصراف</Button><Button form="contract-form" type="submit" loading={busy} icon="check">ذخیره قرارداد</Button></>}>
       <form id="contract-form" className="form-grid" onSubmit={save}>
         <Field label="شرکت (کارفرما) *"><PartyPicker value={v.party_id} onChange={(x) => set('party_id', x)} kinds={['customer', 'both']} /></Field>
         <Field label="عنوان قرارداد *"><Input {...bind('title')} required /></Field>
         <Field label="مبلغ هر دوره *" span={2}><MoneyInput value={v.amount} onChange={(x) => set('amount', x)} /></Field>
         <Field label="دوره پرداخت"><Select value={v.interval_months} onChange={(x) => set('interval_months', Number(x))} options={INTERVALS} /></Field>
-        <Field label="روز سررسید در ماه" hint="مثلاً ۱ یعنی اول هر ماه شمسی">
+        <Field label="روز سررسید در ماه" hint="مثلاً ۱ یعنی اولِ ماهِ بعد از کار">
           <Select value={v.billing_day} onChange={(x) => set('billing_day', Number(x))} options={Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: `${i + 1} ام` }))} />
         </Field>
         <Field label="تاریخ شروع *"><DatePicker value={v.start_date} onChange={(x) => set('start_date', x)} /></Field>
         <Field label="تاریخ پایان" hint="خالی = نامحدود"><DatePicker value={v.end_date} onChange={(x) => set('end_date', x)} clearable placeholder="نامحدود" /></Field>
+        {first && (
+          <p className="bill-preview span-2">
+            <Icon name="calendar" size={16} />
+            {ended(first) ? <span>با این تاریخ پایان، صورتحسابی صادر نمی‌شود.</span> : (
+              <span>اولین سررسید <b>{fmtDate(first.date)}</b> است، بابت کارکرد {workMonths(first.period_key, v.interval_months)}.
+                {dueNow > 0 && <> تا امروز <b>{dueNow}</b> صورتحساب صادر می‌شود.</>}</span>
+            )}
+          </p>
+        )}
         <Field label="پول به حساب چه کسی واریز می‌شود؟" hint="پیش‌فرض دریافت‌کننده در ثبت دریافتی‌ها">
           <PartnerSelect value={v.receiver_partner_id} onChange={(x) => set('receiver_partner_id', x)} />
         </Field>
@@ -397,11 +414,12 @@ export function SettlementModal({ from, to, amount, onClose }) {
 export function DeleteContractModal({ contract: c, onClose }) {
   const toast = useToast();
   const [mode, setMode] = useState(c.active ? 'stop' : 'purge');
+  const [withCurrent, setWithCurrent] = useState(false);
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
     try {
-      const r = await api.del(`/contracts/${c.id}${mode === 'purge' ? '?purge=1' : ''}`);
+      const r = await api.del(`/contracts/${c.id}${mode === 'purge' ? '?purge=1' : withCurrent ? '?with_current=1' : ''}`);
       toast(mode === 'purge' ? `قرارداد و ${r.invoices || 0} صورتحساب آن حذف شد` : 'قرارداد متوقف شد');
       refreshAll();
       onClose();
@@ -416,13 +434,17 @@ export function DeleteContractModal({ contract: c, onClose }) {
           <label className={`choice ${mode === 'stop' ? 'on' : ''}`}>
             <input type="radio" name="contract-del" checked={mode === 'stop'} onChange={() => setMode('stop')} />
             <span><strong>متوقف شود</strong>
-              <span className="muted small">{c.invoices_count} صورتحساب صادرشده و بدهی‌های تا امروز می‌مانند؛ صورتحساب جدیدی صادر نمی‌شود.</span></span>
+              <span className="muted small">{c.invoices_count ? `${c.invoices_count} صورتحساب صادرشده و بدهی‌ها می‌مانند. ` : ''}برای ماه‌های بعد صورتحسابی صادر نمی‌شود.</span></span>
           </label>
         ) : null}
+        {mode === 'stop' && c.running && (
+          <label className="check"><input type="checkbox" checked={withCurrent} onChange={(e) => setWithCurrent(e.target.checked)} />
+            کارکرد {workMonths(c.running.period_key, c.interval_months)} که هنوز تمام نشده هم حساب شود (سررسید {fmtDate(c.running.date)})</label>
+        )}
         <label className={`choice ${mode === 'purge' ? 'on' : ''}`}>
           <input type="radio" name="contract-del" checked={mode === 'purge'} onChange={() => setMode('purge')} />
           <span><strong>کامل حذف شود؛ اشتباهی یا تکراری ساخته شده</strong>
-            <span className="muted small">قرارداد و {c.invoices_count} صورتحساب آن پاک می‌شود.
+            <span className="muted small">{c.invoices_count ? `قرارداد و ${c.invoices_count} صورتحساب آن پاک می‌شود.` : 'قرارداد پاک می‌شود.'}
               {c.paid_total > 0 ? ` ${fmtMoney(c.paid_total)} دریافتی که برایش ثبت شده حذف نمی‌شود و خودکار بابت قدیمی‌ترین بدهی باز ${c.party_name} حساب می‌شود.` : ''}</span></span>
         </label>
       </div>

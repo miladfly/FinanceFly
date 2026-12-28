@@ -155,6 +155,11 @@ if (!db.prepare('PRAGMA table_info(settlements)').all().some((c) => c.name === '
   db.exec('ALTER TABLE settlements ADD COLUMN payment_id INTEGER REFERENCES payments(id) ON DELETE CASCADE');
 }
 
+// migration: a stopped contract remembers up to which day its work is still billed
+if (!db.prepare('PRAGMA table_info(contracts)').all().some((c) => c.name === 'bill_until')) {
+  db.exec('ALTER TABLE contracts ADD COLUMN bill_until TEXT');
+}
+
 export function getSetting(key, fallback = null) {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
   return row ? row.value : fallback;

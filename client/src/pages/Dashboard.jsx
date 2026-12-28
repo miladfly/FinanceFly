@@ -5,7 +5,7 @@ import { Button, Loading, Money, useData } from '../components/ui.jsx';
 import { PaymentModal, SettlementModal } from '../components/forms.jsx';
 import BarChart from '../components/BarChart.jsx';
 import Icon from '../components/Icon.jsx';
-import { CHEQUE_STATUS, KIND_LABEL, METHOD_LABEL, MONTHS, daysBetween, fmtCompact, fmtDate, fmtMoney, isoToJ, jToIso, monthLen, periodLabel, todayIso } from '../utils.js';
+import { CHEQUE_STATUS, KIND_LABEL, METHOD_LABEL, MONTHS, daysBetween, fmtCompact, fmtDate, fmtMoney, isoToJ, jToIso, monthLen, periodLabel, todayIso, workMonths } from '../utils.js';
 
 function shiftPeriod(key, n) {
   const [y, m] = key.split('-').map(Number);
@@ -31,6 +31,9 @@ function monthsText(list, year) {
 function finding(data, period, isCurrent) {
   const month = MONTHS[Number(period.split('-')[1]) - 1];
   const cm = data.contract_month;
+  // this month's bills pay for work already done: name that work when it is the same for all of them
+  const works = new Set(cm.map((c) => (c.interval_months === 1 ? c.period_key : 'mixed')));
+  const what = works.size === 1 && !works.has('mixed') ? `کارکرد ${MONTHS[Number(cm[0].period_key.split('-')[1]) - 1]}` : `سررسید ${month}`;
   const open = cm.filter((c) => OPEN.includes(c.status));
   const late = cm.filter((c) => c.status.startsWith('overdue'));
   const upcoming = cm.filter((c) => c.status === 'upcoming');
@@ -44,12 +47,12 @@ function finding(data, period, isCurrent) {
   if (cm.length && open.length) {
     const who = open.length === 1 ? `${open[0].party_name} هنوز` : `${open.length} شرکت هنوز`;
     const verb = open.length === 1 ? 'پرداخت نکرده است' : 'پرداخت نکرده‌اند';
-    let sub = `${short(left)} از ${short(total)} قراردادهای ${month} مانده است`;
+    let sub = `${short(left)} از ${short(total)} سررسیدهای ${month} مانده است`;
     if (late.length === open.length) sub += open.length === 1 ? '؛ سررسیدش هم گذشته است' : '؛ سررسید همه گذشته است';
     else if (late.length) sub += `؛ سررسید ${late.length} مورد گذشته است`;
     if (upcoming.length) sub += `؛ ${upcoming.length} قرارداد دیگر هم تا آخر ماه سررسید می‌شود`;
     sub += backNote;
-    return { title: `${who} مبلغ قرارداد ${month} را ${verb}`, sub: `${sub}.`, tone: late.length ? 'bad' : '' };
+    return { title: `${who} مبلغ ${what} را ${verb}`, sub: `${sub}.`, tone: late.length ? 'bad' : '' };
   }
   if (cm.length && upcoming.length === cm.length) {
     const next = upcoming[0];
@@ -62,14 +65,14 @@ function finding(data, period, isCurrent) {
   if (cm.length && upcoming.length) {
     const paid = cm.length - upcoming.length;
     return {
-      title: `${paid} از ${cm.length} شرکت پرداخت ${month} را انجام داده‌اند`,
+      title: `${paid} از ${cm.length} شرکت پرداخت ${what} را انجام داده‌اند`,
       sub: `بقیه هنوز سررسید نشده‌اند؛ سررسید بعدی: ${upcoming[0].party_name}، ${fmtDate(upcoming[0].date)}${backNote}.`,
       tone: back ? 'bad' : '',
     };
   }
   if (cm.length) {
     return {
-      title: `همه ${cm.length} شرکت مبلغ قرارداد ${month} را پرداخت کرده‌اند`,
+      title: `همه ${cm.length} شرکت مبلغ ${what} را پرداخت کرده‌اند`,
       sub: back ? `ولی ${backWho === 1 ? 'یک شرکت' : `${backWho} شرکت`} هنوز ${short(back)} از ماه‌های قبل بدهکار است.`
         : data.overdue.length ? `ولی ${data.overdue.length} فاکتور معوق از قبل مانده است: ${short(overdueSum)}.` : `${short(total)} کامل دریافت شد.`,
       tone: back ? 'bad' : '',
@@ -147,7 +150,7 @@ export default function Dashboard() {
       <div className="dash-grid">
         <section className="dash-sec wide">
           <div className="sec-head">
-            <h2>قراردادهای {month}</h2>
+            <h2>سررسیدهای {month}</h2>
             <Link className="link-btn" to="/contracts">همه قراردادها</Link>
           </div>
           {cm.length ? (
@@ -160,9 +163,9 @@ export default function Dashboard() {
                     <span className={`mk st-${c.status}`} aria-hidden="true" />
                     <div className="crow-main">
                       <Link to={`/parties/${c.party_id}`}>{c.party_name}</Link>
-                      <span>{c.title} · {fmtDate(c.date)}{c.receiver ? ` · واریز به ${c.receiver}` : ''}</span>
+                      <span>{c.title} · بابت {workMonths(c.period_key, c.interval_months, Number(period.split('-')[0]))} · سررسید {fmtDate(c.date)}{c.receiver ? ` · واریز به ${c.receiver}` : ''}</span>
                       {c.arrears?.length > 0 && (
-                        <span className="crow-back">مانده از قبل: {monthsText(c.arrears, Number(period.split('-')[0]))} · {fmtMoney(c.arrears_total)} {cur()}</span>
+                        <span className="crow-back">مانده از قبل: کارکرد {monthsText(c.arrears, Number(period.split('-')[0]))} · {fmtMoney(c.arrears_total)} {cur()}</span>
                       )}
                     </div>
                     <div className="crow-amt"><Money value={c.total} /><small>{statusText(c, data.today)}</small></div>
@@ -177,7 +180,7 @@ export default function Dashboard() {
             </>
           ) : (
             <div className="sec-empty"><Icon name="contract" size={18} />
-              <span>برای {month} قراردادی نیست. <Link className="link-btn" to="/contracts">ثبت قرارداد</Link></span>
+              <span>در {month} سررسید قراردادی نیست. <Link className="link-btn" to="/contracts">ثبت قرارداد</Link></span>
             </div>
           )}
         </section>
@@ -220,7 +223,7 @@ export default function Dashboard() {
                   <li key={i.id}>
                     <Link to={`/invoices/${i.id}`} className="grow">
                       <strong>{i.party_name}</strong>
-                      <span className="muted small">{KIND_LABEL[i.kind]} <bdi>{i.number}</bdi> · {daysBetween(i.due_date, data.today)} روز تاخیر</span>
+                      <span className="muted small">{i.period_key ? `کارکرد ${periodLabel(i.period_key)}` : <>{KIND_LABEL[i.kind]} <bdi>{i.number}</bdi></>} · {daysBetween(i.due_date, data.today)} روز تاخیر</span>
                     </Link>
                     <Money value={i.remaining} className="neg" />
                     <button className="icon-btn" title="ثبت دریافت" aria-label={`ثبت دریافت از ${i.party_name}`} onClick={() => setPay({ partyId: i.party_id, invoiceId: i.id, amount: i.remaining })}><Icon name="arrowIn" size={16} /></button>
