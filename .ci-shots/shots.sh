@@ -69,30 +69,32 @@ send() { # name, png/jpg source
   [ -s "$OUT/b" ] || echo . > "$OUT/b"
   report "shot-$1" "$(wc -c < "$OUT/$1.b64" | tr -d ' ') base64 chars" "$OUT/a" "$OUT/b"
 }
-launch() {
+DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
+launch() { # screen: open it and wait until the app says it is on screen
+  rm -f "$DATA/Documents/ready-$1"
   SIMCTL_CHILD_SHOT="$1" SIMCTL_CHILD_SERVER=http://127.0.0.1:3999 \
     xcrun simctl launch --terminate-running-process --stdout="$PWD/$OUT/$1.out" --stderr="$PWD/$OUT/$1.err" "$UDID" "$BID" >/dev/null 2>&1
+  for i in $(seq 1 90); do [ -f "$DATA/Documents/ready-$1" ] && break; sleep 1; done
+  [ -f "$DATA/Documents/ready-$1" ] || echo "shot timeout: $1" >>"$OUT/$1.err"
+  sleep 2
 }
 SCREENS="${SCREENS:-home contracts invoices more invoice quote quotes party parties payments partners cheques settings payment contract-editor invoice-editor}"
-first=1
 for s in $SCREENS; do
   launch "$s"
-  if [ $first = 1 ]; then sleep 15; first=0; else sleep 7; fi
   xcrun simctl io "$UDID" screenshot "$OUT/$s.png" >/dev/null 2>&1
   send "$s" "$OUT/$s.png"
 done
 xcrun simctl ui "$UDID" appearance dark >/dev/null 2>&1
-launch home-dark; sleep 8
+launch home-dark
 xcrun simctl io "$UDID" screenshot "$OUT/home-dark.png" >/dev/null 2>&1
 send home-dark "$OUT/home-dark.png"
 xcrun simctl ui "$UDID" appearance light >/dev/null 2>&1
-launch login; sleep 8
+launch login
 xcrun simctl io "$UDID" screenshot "$OUT/login.png" >/dev/null 2>&1
 send login "$OUT/login.png"
 
 # the PDF files the app draws
-launch pdf; sleep 9
-DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data 2>/dev/null)
+launch pdf
 for f in invoice statement; do
   [ -f "$DATA/Documents/$f.pdf" ] && sips -s format png "$DATA/Documents/$f.pdf" --resampleHeight 1300 --out "$OUT/$f.png" >/dev/null 2>&1 && send "pdf-$f" "$OUT/$f.png"
 done

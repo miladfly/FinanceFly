@@ -6,6 +6,14 @@ enum ScreenshotDriver {
     static func run(_ model: AppModel) async {
         let env = ProcessInfo.processInfo.environment
         guard let screen = env["SHOT"], let server = env["SERVER"] else { return }
+        await open(screen, server, model)
+        // the screen loads its own data after it appears; then tell the script it may take the picture
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        FileManager.default.createFile(atPath: docs.appendingPathComponent("ready-\(screen)").path, contents: Data())
+    }
+
+    private static func open(_ screen: String, _ server: String, _ model: AppModel) async {
         if screen == "login" {
             TokenStore.delete(server: server)
             model.connect(to: server)
