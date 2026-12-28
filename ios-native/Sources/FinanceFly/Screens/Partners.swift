@@ -37,7 +37,7 @@ struct PartnersScreen: View {
                             titleVisibility: .visible, presenting: removingSettlement) { s in
             Button("حذف", role: .destructive) { Task { await delete("/settlements/\(s.id)") } }
             Button("انصراف", role: .cancel) {}
-        } message: { s in Text("\(s.fromName ?? "") ← \(s.toName ?? "") · \(Fmt.money(s.amount))") }
+        } message: { s in Text(Fmt.rtl("\(s.fromName ?? "") ← \(s.toName ?? "") · \(Fmt.money(s.amount))")) }
     }
 
     private func load() async {

@@ -63,7 +63,7 @@ struct AmountBox: View {
                 }
             }
             if words && value >= 1000 {
-                Text("\(Fmt.words(value)) \(model.currency)").ff(.caption).foregroundStyle(Theme.muted)
+                Text(Fmt.rtl("\(Fmt.words(value)) \(model.currency)")).ff(.caption).foregroundStyle(Theme.muted)
             }
         }
         .onAppear { sync(value) }

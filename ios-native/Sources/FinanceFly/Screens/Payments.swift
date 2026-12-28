@@ -27,7 +27,7 @@ struct PaymentsScreen: View {
             Button("حذف", role: .destructive) { Task { await delete(p) } }
             Button("انصراف", role: .cancel) {}
         } message: { p in
-            Text((p.settlementsCount ?? 0) > 0 ? "تسویه شرکای ثبت‌شده همراه آن هم حذف می‌شود." : "\(p.partyName ?? "") · \(Fmt.money(p.amount))")
+            Text((p.settlementsCount ?? 0) > 0 ? "تسویه شرکای ثبت‌شده همراه آن هم حذف می‌شود." : Fmt.rtl("\(p.partyName ?? "") · \(Fmt.money(p.amount))"))
         }
     }
 
@@ -127,7 +127,7 @@ struct PaymentRow: View {
                 } content: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.partyName ?? "—").ff(.subheadline, .bold).foregroundStyle(Theme.ink)
-                        Text("\(Fmt.date(p.date)) · \(Labels.method(p.method)) · \(p.partnerName ?? "")").ff(.caption).foregroundStyle(Theme.muted)
+                        Text(details(p)).ff(.caption).foregroundStyle(Theme.muted)
                     }
                 }
                 Spacer(minLength: 4)
@@ -143,6 +143,12 @@ struct PaymentRow: View {
             }
             details
         }
+    }
+
+    /// «۱۴۰۵/۱۰/۰۴ · کارت به کارت · آرمان»
+    private func details(_ p: Payment) -> String {
+        let method = Labels.method(p.method).components(separatedBy: " / ")[0]
+        return Fmt.rtl([Fmt.date(p.date), method, p.partnerName ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
     }
 
     private var appliedText: String {

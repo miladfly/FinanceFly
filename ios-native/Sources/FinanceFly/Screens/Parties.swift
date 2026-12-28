@@ -200,7 +200,7 @@ struct PartyDetailScreen: View {
                 if isCustomer {
                     action("قرارداد جدید", "doc.badge.plus") { model.sheet = .contract(nil, partyId: p.id) }
                 }
-                action("چاپ صورتحساب", "printer") { export = StatementPDF.render(d, settings: model.settings, currency: model.currency) }
+                action("صورت‌حساب", "printer") { export = StatementPDF.render(d, settings: model.settings, currency: model.currency) }
                 action("ویرایش", "pencil") { model.sheet = .party(p, kind: p.kind) }
                 action("حذف", "trash", color: Theme.red) { confirmDelete = true }
             }
@@ -214,7 +214,7 @@ struct PartyDetailScreen: View {
     }
 
     private func action(_ title: String, _ icon: String, color: Color = Theme.accent, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) { Label(title, systemImage: icon).lineLimit(1) }
+        Button(action: run) { Label(title, systemImage: icon).lineLimit(1).minimumScaleFactor(0.75) }
             .buttonStyle(SoftButtonStyle(color: color, full: true))
     }
 

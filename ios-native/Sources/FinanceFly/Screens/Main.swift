@@ -6,6 +6,9 @@ struct MainView: View {
     @State private var visited: Set<AppTab> = [.home]
     @State private var quickOpen = false
     @State private var next: SheetRoute?
+    @ObservedObject private var lock = AppLock.shared
+    @AppStorage("askedFaceID") private var askedLock = false
+    @State private var offerLock = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -30,6 +33,16 @@ struct MainView: View {
         .overlay(alignment: .top) { ToastView() }
         .task(id: model.version) { await model.refreshBasics() }
         .onChange(of: model.tab) { _, tab in visited.insert(tab) }
+        .onAppear { offerLock = !askedLock && !lock.enabled && lock.biometryAvailable }
+        .alert("ورود با \(lock.biometryName) فعال شود؟", isPresented: $offerLock) {
+            Button("فعال کن") {
+                askedLock = true
+                Task { if await lock.authenticate(reason: "فعال‌سازی قفل برنامه") { lock.enabled = true } }
+            }
+            Button("بعداً", role: .cancel) { askedLock = true }
+        } message: {
+            Text("برنامه موقع باز شدن قفل می‌شود. بعداً از «بیشتر» هم می‌توانید آن را تغییر دهید.")
+        }
     }
 
     private func openNext() {

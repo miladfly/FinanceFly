@@ -115,7 +115,7 @@ struct InvoiceDetailScreen: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(it.description).ff(.subheadline, .semibold).foregroundStyle(Theme.ink)
                     HStack {
-                        Text("\(Fmt.quantity(it.quantity)) × \(Fmt.money(it.unitPrice))").ff(.caption).foregroundStyle(Theme.muted)
+                        Text(Fmt.rtl("\(Fmt.quantity(it.quantity)) × \(Fmt.money(it.unitPrice))")).ff(.caption).foregroundStyle(Theme.muted)
                         Spacer()
                         Text(Fmt.money(it.quantity * it.unitPrice)).ff(.subheadline, .bold).foregroundStyle(Theme.ink)
                     }

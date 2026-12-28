@@ -89,7 +89,7 @@ struct ContractsScreen: View {
             cardHeader(c)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Money(value: c.amount, style: .title3)
-                Text("/ \(Labels.interval(c.intervalMonths))").ff(.caption).foregroundStyle(Theme.muted)
+                Text(Fmt.rtl("/ \(Labels.interval(c.intervalMonths))")).ff(.caption).foregroundStyle(Theme.muted)
             }
             cardMeta(c)
             ShareBar(parts: c.shares.map { (Color(web: $0.color), $0.percent.value) })
@@ -145,7 +145,7 @@ struct ContractsScreen: View {
                 let s = c.shares[i]
                 HStack(spacing: 6) {
                     Circle().fill(Color(web: s.color)).frame(width: 8, height: 8)
-                    Text("\(s.name ?? "—") \(Fmt.percent(s.percent.value))٪").ff(.caption, .semibold).foregroundStyle(Theme.ink)
+                    Text(Fmt.rtl("\(s.name ?? "—") \(Fmt.percent(s.percent.value))٪")).ff(.caption, .semibold).foregroundStyle(Theme.ink)
                     Spacer()
                     Text(Fmt.money(c.amount * s.percent.value / 100)).ff(.caption).foregroundStyle(Theme.muted)
                 }
