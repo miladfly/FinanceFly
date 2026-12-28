@@ -15,7 +15,7 @@ const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10
 token = (await call('POST', '/auth/setup', { username: 'demo', password: 'demo-12345', owner_name: 'آرمان', business_name: 'شرکت نمونه شبکه' })).token;
 await call('PUT', '/settings', {
   tagline: 'خدمات شبکه، سرور و تجهیزات', phone: '021-00000000', website: 'example.com', address: 'تهران، خیابان نمونه، پلاک ۱',
-  bank_info: 'شماره کارت: 6037-0000-0000-0000\nبه نام: آرمان', invoice_footer: 'تجهیزات دارای ۶ ماه ضمانت است.',
+  bank_info: 'شماره کارت: 6037-0000-0000-0000\nشبا: IR12 0000 0000 0000 0000 0000 01\nتماس واریز 021-88881234\nبه نام: آرمان', invoice_footer: 'تجهیزات دارای ۶ ماه ضمانت است.',
 });
 const nima = (await call('POST', '/partners', { name: 'نیما', color: '#b96a35', phone: '09120000000' })).id;
 const paria = (await call('POST', '/partners', { name: 'پریا', color: '#0f7a78' })).id;

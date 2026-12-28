@@ -78,7 +78,7 @@ launch() { # screen: open it and wait until the app says it is on screen
   [ -f "$DATA/Documents/ready-$1" ] || echo "shot timeout: $1" >>"$OUT/$1.err"
   sleep 2
 }
-SCREENS="${SCREENS:-home contracts invoices more invoice quote quotes party parties payments partners cheques settings payment contract-editor invoice-editor}"
+SCREENS="${SCREENS:-contracts party payments payment invoice}"
 for s in $SCREENS; do
   launch "$s"
   xcrun simctl io "$UDID" screenshot "$OUT/$s.png" >/dev/null 2>&1
@@ -98,6 +98,12 @@ launch pdf
 for f in invoice statement; do
   [ -f "$DATA/Documents/$f.pdf" ] && sips -s format png "$DATA/Documents/$f.pdf" --resampleHeight 1300 --out "$OUT/$f.png" >/dev/null 2>&1 && send "pdf-$f" "$OUT/$f.png"
 done
+# the Face ID offer after signing in: pretend a face is enrolled
+xcrun simctl spawn "$UDID" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 >/dev/null 2>&1
+xcrun simctl spawn "$UDID" notifyutil -p com.apple.BiometricKit.enrollmentChanged >/dev/null 2>&1
+launch faceid
+xcrun simctl io "$UDID" screenshot "$OUT/faceid.png" >/dev/null 2>&1
+send faceid "$OUT/faceid.png"
 note log "$(cat "$OUT"/*.out "$OUT"/*.err 2>/dev/null | grep -iE 'shot|fatal|crash|error' | head -c 4000)"
 note crashes "$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | head -20)"
 kill $SERVER_PID
