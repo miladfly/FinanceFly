@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Badge, Button, Empty, Loading, Money, PageHeader, StatusBadge, Tabs, refreshAll, useConfirm, useData, useToast } from '../components/ui.jsx';
-import { ContractModal } from '../components/forms.jsx';
+import { ContractModal, DeleteContractModal } from '../components/forms.jsx';
 import Icon from '../components/Icon.jsx';
 import { useLookups } from '../App.jsx';
 import { fmtDate, fmtMoney } from '../utils.js';
@@ -14,6 +14,7 @@ export default function Contracts() {
   const { partners } = useLookups();
   const [modal, setModal] = useState(null);
   const [tab, setTab] = useState('active');
+  const [del, setDel] = useState(null);
   const confirm = useConfirm();
   const toast = useToast();
   if (!data) return <Loading />;
@@ -25,8 +26,8 @@ export default function Contracts() {
   const outstanding = data.reduce((s, c) => s + c.outstanding, 0);
 
   const remove = async (c) => {
-    const ok = await confirm({ title: 'حذف قرارداد', danger: true, ok: c.invoices_count ? 'متوقف کن' : 'حذف',
-      message: c.invoices_count ? 'این قرارداد صورتحساب صادر شده دارد؛ برای حفظ سوابق، قرارداد «متوقف» می‌شود و دیگر صورتحساب جدید صادر نمی‌کند.' : 'قرارداد حذف شود؟' });
+    if (c.invoices_count) { setDel(c); return; } // stop it, or delete it with its invoices
+    const ok = await confirm({ title: 'حذف قرارداد', danger: true, ok: 'حذف', message: 'قرارداد حذف شود؟' });
     if (!ok) return;
     await api.del(`/contracts/${c.id}`);
     toast('انجام شد'); refreshAll();
@@ -85,6 +86,7 @@ export default function Contracts() {
           text="برای هر شرکت مبلغ، روز سررسید و سهم شرکا را تعریف کنید." action={tab === 'active' && <Button icon="plus" onClick={() => setModal({})}>ثبت اولین قرارداد</Button>} />
       )}
       {modal && <ContractModal {...modal} onClose={() => setModal(null)} />}
+      {del && <DeleteContractModal contract={del} onClose={() => setDel(null)} />}
     </div>
   );
 }

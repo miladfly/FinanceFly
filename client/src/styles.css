@@ -385,6 +385,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .table .actions { text-align: end; white-space: nowrap; width: 1%; }
 .table.compact td, .table.compact th { padding: 6px 10px; }
 .muted-row { opacity: .5; }
+.applied { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; max-width: 220px; }
+.applied a { white-space: nowrap; font-weight: 600; }
 
 /* ============ Forms ============ */
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
@@ -392,6 +394,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field-label { font-size: .82rem; font-weight: 700; color: var(--text-2); }
 .field-hint { font-size: .75rem; color: var(--text-3); }
+.choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px; cursor: pointer; }
+.choice input { margin-top: 4px; accent-color: var(--primary); }
+.choice > span { display: flex; flex-direction: column; gap: 3px; line-height: 1.6; }
+.choice.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.amount-picks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.amount-picks:empty { display: none; }
+.alloc-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; font-size: .8rem; color: var(--text-2); }
+.alloc-plan .alloc { border: 1px solid var(--border-strong); border-radius: 6px; padding: 1px 8px; color: var(--text); white-space: nowrap; }
+.alloc-plan .alloc b { font-weight: 700; }
+.alloc-plan .alloc.credit { border-style: dashed; color: var(--text-2); }
 .field-error { font-size: .76rem; color: var(--red); }
 .input {
   width: 100%; height: 44px; padding: 0 13px; border-radius: 10px; border: 1.5px solid var(--border-strong); background: var(--surface);
@@ -657,6 +669,7 @@ textarea.input { height: auto; padding: 10px 13px; resize: vertical; }
 .crow-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.55; }
 .crow-main a { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crow-main span { color: var(--text-2); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crow-main .crow-back { color: var(--red); font-weight: 600; white-space: normal; }
 .crow-amt { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.5; }
 .crow-amt small { font-size: .74rem; color: var(--text-2); white-space: nowrap; }
 .crow.st-overdue .crow-amt small, .crow.st-overdue_partial .crow-amt small { color: var(--red); font-weight: 700; }

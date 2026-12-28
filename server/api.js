@@ -224,6 +224,7 @@ api.get('/contracts', wrap(() => {
     return {
       ...c, shares: contractShares(c.id).map((s) => ({ ...s, name: partners.get(s.partner_id)?.name, color: partners.get(s.partner_id)?.color })),
       receiver_name: partners.get(c.receiver_partner_id)?.name, outstanding, unpaid_count: unpaidCount, invoices_count: invs.length,
+      paid_total: invs.reduce((s, i) => s + i.paid, 0),
       current_status: current ? invoiceStatus(current, today) : null, next_date: c.active ? upcoming?.date || null : null,
       monthly: Math.round(c.amount / c.interval_months),
     };
@@ -261,6 +262,17 @@ api.put('/contracts/:id', wrap((req) => {
 
 api.delete('/contracts/:id', wrap((req) => {
   const id = req.params.id;
+  if (req.query.purge) {
+    // A contract made by mistake (e.g. saved twice): remove it with every invoice it issued. Payments recorded
+    // against those invoices are kept; their link is cleared (ON DELETE SET NULL), so they go to the
+    // customer's oldest open invoices instead.
+    const removed = tx(() => {
+      const r = db.prepare('DELETE FROM invoices WHERE contract_id = ?').run(id);
+      db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
+      return r.changes;
+    });
+    return { deleted: true, invoices: removed };
+  }
   const n = db.prepare('SELECT COUNT(*) c FROM invoices WHERE contract_id = ? AND cancelled = 0').get(id).c;
   if (n && !req.query.force) {
     db.prepare('UPDATE contracts SET active = 0 WHERE id = ?').run(id);
@@ -503,12 +515,20 @@ function paymentPayload(b) {
 
 api.get('/payments', wrap((req) => {
   const q = req.query;
+  // what each payment actually paid (contract payments go to the oldest open month, leftovers FIFO)
+  const applied = new Map();
+  for (const a of computeAllocations().allocations) {
+    if (!applied.has(a.payment.id)) applied.set(a.payment.id, []);
+    applied.get(a.payment.id).push(a.invoice
+      ? { invoice_id: a.invoice.id, number: a.invoice.number, period_key: a.invoice.period_key, amount: a.amount }
+      : { invoice_id: null, amount: a.amount });
+  }
   const rows = db.prepare(`SELECT pay.*, p.name party_name, i.number invoice_number, pr.name partner_name,
     (SELECT COUNT(*) FROM settlements s WHERE s.payment_id = pay.id) settlements_count
     FROM payments pay JOIN parties p ON p.id = pay.party_id LEFT JOIN invoices i ON i.id = pay.invoice_id
     LEFT JOIN partners pr ON pr.id = pay.partner_id ORDER BY pay.date DESC, pay.id DESC`).all();
   return rows.filter((r) => (!q.direction || r.direction === q.direction) && (!q.party_id || r.party_id == q.party_id)
-    && (!q.method || r.method === q.method));
+    && (!q.method || r.method === q.method)).map((r) => ({ ...r, applied: applied.get(r.id) || [] }));
 }));
 api.post('/payments', wrap((req) => {
   const fields = paymentPayload(req.body);
@@ -575,18 +595,26 @@ api.get('/dashboard', wrap((req) => {
   const contracts = db.prepare('SELECT c.*, p.name party_name FROM contracts c JOIN parties p ON p.id = c.party_id').all();
   const contractMonth = [];
   for (const c of contracts) {
+    // the contract's unpaid months up to the selected one, oldest first: a payment settles them in this order
+    const open = invList.filter((i) => i.contract_id === c.id && i.paid < i.total && i.period_key && i.period_key <= key);
+    const arrears = open.filter((i) => i.period_key < key).map((i) => ({ invoice_id: i.id, period_key: i.period_key, remaining: i.total - i.paid }));
+    const owed = {
+      arrears, arrears_total: arrears.reduce((s, x) => s + x.remaining, 0),
+      pay_invoice_id: open[0]?.id || null, pay_amount: open[0] ? open[0].total - open[0].paid : 0,
+    };
     const inv = invList.find((i) => i.contract_id === c.id && i.period_key === key);
     if (!inv) {
       if (!c.active) continue;
       const sched = contractSchedule(c, range.to).find((s) => s.period_key === key);
       if (!sched) continue;
       contractMonth.push({ contract_id: c.id, title: c.title, party_id: c.party_id, party_name: c.party_name, date: sched.date,
-        total: c.amount, paid: 0, status: 'upcoming', receiver: partnerNames.get(c.receiver_partner_id)?.name });
+        total: c.amount, paid: 0, status: 'upcoming', receiver: partnerNames.get(c.receiver_partner_id)?.name,
+        receiver_id: c.receiver_partner_id, ...owed });
       continue;
     }
     contractMonth.push({ contract_id: c.id, invoice_id: inv.id, title: c.title, party_id: c.party_id, party_name: c.party_name,
       date: inv.date, total: inv.total, paid: inv.paid, status: invoiceStatus(inv, today), receiver: partnerNames.get(inv.receiver_partner_id || c.receiver_partner_id)?.name,
-      receiver_id: inv.receiver_partner_id || c.receiver_partner_id });
+      receiver_id: inv.receiver_partner_id || c.receiver_partner_id, ...owed });
   }
   contractMonth.sort((a, b) => (a.date < b.date ? -1 : 1));
 

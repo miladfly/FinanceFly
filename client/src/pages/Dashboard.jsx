@@ -17,6 +17,16 @@ const cur = () => window.__currency || 'تومان';
 const short = (n) => `${fmtCompact(n)} ${cur()}`;
 const OPEN = ['unpaid', 'partial', 'overdue', 'overdue_partial'];
 
+/** «آبان و آذر» — the contract's earlier unpaid months (year only when it differs from the selected one). */
+function monthsText(list, year) {
+  const names = list.map((x) => {
+    const [y, m] = x.period_key.split('-').map(Number);
+    return y === year ? MONTHS[m - 1] : `${MONTHS[m - 1]} ${y}`;
+  });
+  if (names.length > 3) return `${names.length} ماه (از ${names[0]})`;
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join('، ')} و ${names[names.length - 1]}`;
+}
+
 /** One sentence that says what matters most this month, worked out from the numbers. */
 function finding(data, period, isCurrent) {
   const month = MONTHS[Number(period.split('-')[1]) - 1];
@@ -27,6 +37,9 @@ function finding(data, period, isCurrent) {
   const total = cm.reduce((s, c) => s + c.total, 0);
   const left = cm.reduce((s, c) => s + Math.max(0, c.total - c.paid), 0);
   const overdueSum = data.overdue.reduce((s, i) => s + i.remaining, 0);
+  const back = cm.reduce((s, c) => s + (c.arrears_total || 0), 0);
+  const backWho = cm.filter((c) => c.arrears_total > 0).length;
+  const backNote = back ? `؛ ${short(back)} هم از ماه‌های قبل مانده است` : '';
 
   if (cm.length && open.length) {
     const who = open.length === 1 ? `${open[0].party_name} هنوز` : `${open.length} شرکت هنوز`;
@@ -35,26 +48,31 @@ function finding(data, period, isCurrent) {
     if (late.length === open.length) sub += open.length === 1 ? '؛ سررسیدش هم گذشته است' : '؛ سررسید همه گذشته است';
     else if (late.length) sub += `؛ سررسید ${late.length} مورد گذشته است`;
     if (upcoming.length) sub += `؛ ${upcoming.length} قرارداد دیگر هم تا آخر ماه سررسید می‌شود`;
+    sub += backNote;
     return { title: `${who} مبلغ قرارداد ${month} را ${verb}`, sub: `${sub}.`, tone: late.length ? 'bad' : '' };
   }
   if (cm.length && upcoming.length === cm.length) {
     const next = upcoming[0];
     return {
       title: `${cm.length} قرارداد در ${month} سررسید می‌شود؛ جمعاً ${short(total)}`,
-      sub: `اولین سررسید: ${next.party_name}، ${fmtDate(next.date)}.`,
+      sub: `اولین سررسید: ${next.party_name}، ${fmtDate(next.date)}${backNote}.`,
+      tone: back ? 'bad' : '',
     };
   }
   if (cm.length && upcoming.length) {
     const paid = cm.length - upcoming.length;
     return {
       title: `${paid} از ${cm.length} شرکت پرداخت ${month} را انجام داده‌اند`,
-      sub: `بقیه هنوز سررسید نشده‌اند؛ سررسید بعدی: ${upcoming[0].party_name}، ${fmtDate(upcoming[0].date)}.`,
+      sub: `بقیه هنوز سررسید نشده‌اند؛ سررسید بعدی: ${upcoming[0].party_name}، ${fmtDate(upcoming[0].date)}${backNote}.`,
+      tone: back ? 'bad' : '',
     };
   }
   if (cm.length) {
     return {
       title: `همه ${cm.length} شرکت مبلغ قرارداد ${month} را پرداخت کرده‌اند`,
-      sub: data.overdue.length ? `ولی ${data.overdue.length} فاکتور معوق از قبل مانده است: ${short(overdueSum)}.` : `${short(total)} کامل دریافت شد.`,
+      sub: back ? `ولی ${backWho === 1 ? 'یک شرکت' : `${backWho} شرکت`} هنوز ${short(back)} از ماه‌های قبل بدهکار است.`
+        : data.overdue.length ? `ولی ${data.overdue.length} فاکتور معوق از قبل مانده است: ${short(overdueSum)}.` : `${short(total)} کامل دریافت شد.`,
+      tone: back ? 'bad' : '',
     };
   }
   if (data.overdue.length) {
@@ -143,11 +161,14 @@ export default function Dashboard() {
                     <div className="crow-main">
                       <Link to={`/parties/${c.party_id}`}>{c.party_name}</Link>
                       <span>{c.title} · {fmtDate(c.date)}{c.receiver ? ` · واریز به ${c.receiver}` : ''}</span>
+                      {c.arrears?.length > 0 && (
+                        <span className="crow-back">مانده از قبل: {monthsText(c.arrears, Number(period.split('-')[0]))} · {fmtMoney(c.arrears_total)} {cur()}</span>
+                      )}
                     </div>
                     <div className="crow-amt"><Money value={c.total} /><small>{statusText(c, data.today)}</small></div>
                     <div className="crow-act">
-                      {c.status !== 'paid' && c.invoice_id && (
-                        <Button size="sm" variant="soft" onClick={() => setPay({ partyId: c.party_id, invoiceId: c.invoice_id, amount: c.total - c.paid, partnerId: c.receiver_id })}>ثبت دریافت</Button>
+                      {c.pay_invoice_id && (
+                        <Button size="sm" variant="soft" onClick={() => setPay({ partyId: c.party_id, invoiceId: c.pay_invoice_id, amount: c.pay_amount, partnerId: c.receiver_id })}>ثبت دریافت</Button>
                       )}
                     </div>
                   </li>

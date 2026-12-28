@@ -5,7 +5,19 @@ import { Badge, Button, Card, Empty, Input, Loading, Money, PageHeader, Select, 
 import { PaymentModal } from '../components/forms.jsx';
 import Icon from '../components/Icon.jsx';
 import { useLookups } from '../App.jsx';
-import { CHEQUE_STATUS, METHOD_LABEL, exportCsv, fmtDate } from '../utils.js';
+import { CHEQUE_STATUS, METHOD_LABEL, exportCsv, fmtDate, fmtMoney, periodLabel } from '../utils.js';
+
+/** The invoices a payment actually paid: contract months by name, other invoices by number. */
+function Applied({ items }) {
+  if (!items.length) return <span className="muted small">—</span>;
+  return (
+    <span className="applied">
+      {items.map((a, k) => (a.invoice_id
+        ? <Link key={k} to={`/invoices/${a.invoice_id}`} title={`${a.number} · ${fmtMoney(a.amount)}`}>{a.period_key ? periodLabel(a.period_key) : <span className="mono">{a.number}</span>}</Link>
+        : <span key={k} className="muted small" title={fmtMoney(a.amount)}>علی‌الحساب</span>))}
+    </span>
+  );
+}
 
 export default function Payments() {
   const [params, setParams] = useSearchParams();
@@ -62,7 +74,7 @@ export default function Payments() {
                     <td className="num"><Money value={r.amount} currency={false} className={r.direction === 'in' ? 'pos' : 'neg'} /></td>
                     <td>{METHOD_LABEL[r.method]}{r.method === 'cheque' && <> <Badge tone={CHEQUE_STATUS[r.cheque_status]?.tone}>{CHEQUE_STATUS[r.cheque_status]?.label}</Badge></>}</td>
                     <td>{r.partner_name}{r.settlements_count > 0 && <> <Badge tone="violet">تسویه شد</Badge></>}</td>
-                    <td>{r.invoice_id ? <Link to={`/invoices/${r.invoice_id}`} className="mono">{r.invoice_number}</Link> : <span className="muted small">خودکار</span>}</td>
+                    <td><Applied items={r.applied || []} /></td>
                     <td className="actions">
                       <button className="icon-btn" title="ویرایش" onClick={() => setModal({ payment: r })}><Icon name="edit" size={16} /></button>
                       <button className="icon-btn" title="حذف" onClick={() => remove(r)}><Icon name="trash" size={16} /></button>

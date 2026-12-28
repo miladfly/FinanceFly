@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useLookups } from '../App.jsx';
-import { Button, ComboBox, DatePicker, Field, Input, Modal, MoneyInput, Segmented, Select, Textarea, refreshAll, useForm, useToast, Money } from './ui.jsx';
+import { Button, ComboBox, DatePicker, Field, Input, Modal, MoneyInput, Segmented, Select, Textarea, refreshAll, useConfirm, useForm, useToast, Money } from './ui.jsx';
 import Icon from './Icon.jsx';
-import { METHOD_LABEL, PARTY_KIND, fmtDate, fmtMoney, todayIso, KIND_LABEL } from '../utils.js';
+import { METHOD_LABEL, PARTY_KIND, fmtDate, fmtMoney, periodLabel, todayIso, KIND_LABEL } from '../utils.js';
 
 const PALETTE = ['#00463c', '#1d5ea6', '#9a6a00', '#7a3e6d', '#0f7a78', '#3e5a66', '#5d6b1f', '#2d3b37'];
 
 function useSubmit(onClose) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false); // a second tap while the first save is still on its way does nothing
   const run = async (fn, msg) => {
+    if (inFlight.current) return undefined;
+    inFlight.current = true;
     setBusy(true);
     try {
       const r = await fn();
@@ -18,7 +21,7 @@ function useSubmit(onClose) {
       refreshAll();
       onClose?.(r);
       return r;
-    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+    } catch (e) { toast(e.message, 'error'); } finally { inFlight.current = false; setBusy(false); }
   };
   return [busy, run];
 }
@@ -93,10 +96,35 @@ export function PaymentModal({ payment, direction = 'in', partyId, invoiceId, am
   useEffect(() => { if (!v.partner_id && self) set('partner_id', self); }, [self]);
   const [busy, run] = useSubmit(onClose);
   const selectedInv = openInvoices.find((i) => i.id === Number(v.invoice_id));
+  const byAge = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id);
+  const byOldest = useMemo(() => [...openInvoices].sort(byAge), [openInvoices]);
+  const owedAll = byOldest.reduce((s, i) => s + i.remaining, 0);
+
+  // What this amount pays, the way the server applies it: the chosen invoice (for a contract, its months
+  // oldest first), then the party's other open invoices oldest first; anything left is a credit.
+  const plan = useMemo(() => {
+    let rest = Number(v.amount) || 0;
+    if (payment || rest <= 0) return [];
+    const open = byOldest.filter((i) => i.remaining > 0);
+    const sel = open.find((i) => i.id === Number(v.invoice_id));
+    const order = sel ? [...(sel.contract_id ? open.filter((i) => i.contract_id === sel.contract_id) : [sel]), ...open] : open;
+    const out = [];
+    const seen = new Set();
+    for (const i of order) {
+      if (rest <= 0) break;
+      if (seen.has(i.id)) continue;
+      seen.add(i.id);
+      const amt = Math.min(rest, i.remaining);
+      out.push({ inv: i, amount: amt });
+      rest -= amt;
+    }
+    if (rest > 0) out.push({ inv: null, amount: rest });
+    return out;
+  }, [byOldest, v.invoice_id, v.amount, payment]);
 
   // ---- settle partner shares together with this receipt ----
-  // the invoice whose shares apply: the chosen one, otherwise the oldest open one (that is where auto-allocation goes first)
-  const shareInv = selectedInv || [...openInvoices].filter((i) => i.remaining > 0).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id))[0];
+  // the invoice whose shares apply: the first one this amount pays, otherwise the chosen or the oldest open one
+  const shareInv = plan[0]?.inv || selectedInv || byOldest.find((i) => i.remaining > 0);
   const shares = useMemo(() => { try { return JSON.parse(shareInv?.shares_json || '[]'); } catch { return []; } }, [shareInv?.id]);
   const holder = Number(v.partner_id);
   const pname = (id) => partners.find((p) => p.id === Number(id))?.name || '—';
@@ -128,15 +156,30 @@ export function PaymentModal({ payment, direction = 'in', partyId, invoiceId, am
           <PartyPicker value={v.party_id} onChange={(x) => { set('party_id', x); set('invoice_id', ''); }}
             kinds={isIn ? ['customer', 'both'] : ['supplier', 'both']} defaultKind={isIn ? 'customer' : 'supplier'} />
         </Field>
-        <Field label="بابت فاکتور" span={2} hint="اگر خالی بماند، به‌صورت خودکار به قدیمی‌ترین فاکتورهای باز تخصیص داده می‌شود">
+        <Field label="بابت فاکتور" span={2} hint="اگر خالی بماند، به قدیمی‌ترین بدهی‌ها می‌خورد. ماه‌های یک قرارداد همیشه به ترتیب، از قدیمی‌ترین، تسویه می‌شوند.">
           <Select value={v.invoice_id} onChange={(x) => { set('invoice_id', x); const inv = openInvoices.find((i) => i.id === Number(x)); if (inv && !v.amount) set('amount', inv.remaining); if (inv?.receiver_partner_id && v.direction === 'in') set('partner_id', inv.receiver_partner_id); }}
             placeholder="— تخصیص خودکار —"
-            options={openInvoices.map((i) => ({ value: i.id, label: `${KIND_LABEL[i.kind]} ${i.number || ''} — ${fmtDate(i.date)} — مانده ${fmtMoney(i.remaining)}${i.contract_title ? ` — ${i.contract_title}` : ''}` }))} />
+            options={byOldest.map((i) => ({ value: i.id, label: `${i.period_key ? `${periodLabel(i.period_key)} — ${i.contract_title || KIND_LABEL[i.kind]}` : `${KIND_LABEL[i.kind]} ${i.number || ''} — ${fmtDate(i.date)}`} — مانده ${fmtMoney(i.remaining)}` }))} />
         </Field>
         <Field label="مبلغ *" span={2}>
           <MoneyInput value={v.amount} onChange={(x) => set('amount', x)} />
-          {selectedInv && selectedInv.remaining > 0 && Number(v.amount) !== selectedInv.remaining && (
-            <button type="button" className="link-btn" onClick={() => set('amount', selectedInv.remaining)}>کل مانده: {fmtMoney(selectedInv.remaining)}</button>
+          <div className="amount-picks">
+            {selectedInv && selectedInv.remaining > 0 && Number(v.amount) !== selectedInv.remaining && (
+              <button type="button" className="link-btn" onClick={() => set('amount', selectedInv.remaining)}>مانده همین مورد: {fmtMoney(selectedInv.remaining)}</button>
+            )}
+            {!payment && byOldest.length > 1 && owedAll > 0 && Number(v.amount) !== owedAll && (
+              <button type="button" className="link-btn" onClick={() => set('amount', owedAll)}>کل بدهی: {fmtMoney(owedAll)}</button>
+            )}
+          </div>
+          {plan.length > 0 && (
+            <p className="alloc-plan">
+              <span>این مبلغ بابت</span>
+              {plan.map((x, k) => (
+                <span key={k} className={`alloc ${x.inv ? '' : 'credit'}`}>
+                  {x.inv ? (x.inv.period_key ? periodLabel(x.inv.period_key) : `${KIND_LABEL[x.inv.kind]} ${x.inv.number}`) : 'علی‌الحساب'} <b>{fmtMoney(x.amount)}</b>
+                </span>
+              ))}
+            </p>
           )}
         </Field>
         <Field label="تاریخ *"><DatePicker value={v.date} onChange={(x) => set('date', x)} /></Field>
@@ -227,9 +270,22 @@ export function ContractModal({ contract, partyId, onClose }) {
     const next = partners.find((p) => !used.includes(p.id));
     if (next) set('shares', [...v.shares, { partner_id: next.id, percent: 0 }]);
   };
-  const save = (e) => {
+  const confirm = useConfirm();
+  const checking = useRef(false);
+  const save = async (e) => {
     e.preventDefault();
+    if (checking.current || busy) return;
     const body = { ...v, apply_to_open: applyOpen };
+    if (!contract) {
+      // the same contract twice means two invoices every month: ask before saving a second one
+      checking.current = true;
+      try {
+        const same = (await api.get('/contracts')).find((c) => c.active && c.party_id === Number(v.party_id)
+          && c.title.trim() === String(v.title || '').trim() && Number(c.amount) === Number(v.amount));
+        if (same && !(await confirm({ title: 'این قرارداد قبلاً ثبت شده', ok: 'قرارداد دوم را بساز', danger: true,
+          message: `${same.party_name} همین حالا قرارداد «${same.title}» با مبلغ ${fmtMoney(same.amount)} از ${fmtDate(same.start_date)} دارد. قرارداد دوم یعنی هر ماه دو صورتحساب. اگر می‌خواهید تاریخ شروع یا مبلغ را عوض کنید، همان قرارداد قبلی را ویرایش کنید.` }))) return;
+      } catch { /* the check is only a courtesy: save anyway */ } finally { checking.current = false; }
+    }
     run(() => (contract ? api.put(`/contracts/${contract.id}`, body) : api.post('/contracts', body)), 'قرارداد ذخیره شد');
   };
   const amount = Number(v.amount || 0);
@@ -337,6 +393,43 @@ export function SettlementModal({ from, to, amount, onClose }) {
 }
 
 // ---------------- Delete invoice ----------------
+/** Stop a contract (keep its invoices) or, for one made by mistake, delete it with all its invoices. */
+export function DeleteContractModal({ contract: c, onClose }) {
+  const toast = useToast();
+  const [mode, setMode] = useState(c.active ? 'stop' : 'purge');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await api.del(`/contracts/${c.id}${mode === 'purge' ? '?purge=1' : ''}`);
+      toast(mode === 'purge' ? `قرارداد و ${r.invoices || 0} صورتحساب آن حذف شد` : 'قرارداد متوقف شد');
+      refreshAll();
+      onClose();
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal size="sm" title={`قرارداد ${c.party_name}`} subtitle={`${c.title} · ${fmtMoney(c.amount)} · از ${fmtDate(c.start_date)}`} onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>انصراف</Button>
+        <Button variant="danger" icon="trash" loading={busy} onClick={go}>{mode === 'purge' ? 'کامل حذف کن' : 'متوقف کن'}</Button></>}>
+      <div className="form-grid one">
+        {c.active ? (
+          <label className={`choice ${mode === 'stop' ? 'on' : ''}`}>
+            <input type="radio" name="contract-del" checked={mode === 'stop'} onChange={() => setMode('stop')} />
+            <span><strong>متوقف شود</strong>
+              <span className="muted small">{c.invoices_count} صورتحساب صادرشده و بدهی‌های تا امروز می‌مانند؛ صورتحساب جدیدی صادر نمی‌شود.</span></span>
+          </label>
+        ) : null}
+        <label className={`choice ${mode === 'purge' ? 'on' : ''}`}>
+          <input type="radio" name="contract-del" checked={mode === 'purge'} onChange={() => setMode('purge')} />
+          <span><strong>کامل حذف شود؛ اشتباهی یا تکراری ساخته شده</strong>
+            <span className="muted small">قرارداد و {c.invoices_count} صورتحساب آن پاک می‌شود.
+              {c.paid_total > 0 ? ` ${fmtMoney(c.paid_total)} دریافتی که برایش ثبت شده حذف نمی‌شود و خودکار بابت قدیمی‌ترین بدهی باز ${c.party_name} حساب می‌شود.` : ''}</span></span>
+        </label>
+      </div>
+    </Modal>
+  );
+}
+
 export function DeleteInvoiceModal({ invoice, onClose, onDone }) {
   const toast = useToast();
   const [detail, setDetail] = useState(null);

@@ -6,22 +6,33 @@ const valid = (p) => !(p.method === 'cheque' && p.cheque_status === 'bounced');
 
 /**
  * Allocates payments to invoices. A payment linked to an invoice is applied to it first;
- * whatever is left (and unlinked payments) is applied FIFO to the oldest open invoices
- * of the same party and direction.
+ * a payment linked to any month of a contract pays that contract's months in order, oldest
+ * first (a customer who pays one month pays the oldest month they owe, whichever month's
+ * button was used). Whatever is left (and unlinked payments) is applied FIFO to the oldest
+ * open invoices of the same party and direction.
  * Returns { invoices: Map(id -> {paid}), allocations: [{payment, invoice|null, amount}] }
  */
 export function computeAllocations() {
   const invoices = db.prepare('SELECT * FROM invoices WHERE cancelled = 0 ORDER BY date, id').all();
   const payments = db.prepare('SELECT * FROM payments ORDER BY date, id').all().filter(valid);
   const inv = new Map(invoices.map((i) => [i.id, { ...i, paid: 0 }]));
+  const months = new Map(); // contract id -> its invoices, oldest first
+  for (const i of inv.values()) {
+    if (!i.contract_id) continue;
+    if (!months.has(i.contract_id)) months.set(i.contract_id, []);
+    months.get(i.contract_id).push(i);
+  }
   const allocations = [];
   const leftovers = [];
   for (const p of payments) {
     let rest = p.amount;
     const target = p.invoice_id && inv.get(p.invoice_id);
     if (target) {
-      const amt = Math.min(rest, Math.max(target.total - target.paid, 0));
-      if (amt > 0) { target.paid += amt; rest -= amt; allocations.push({ payment: p, invoice: target, amount: amt }); }
+      for (const t of target.contract_id ? months.get(target.contract_id) : [target]) {
+        if (rest <= 0) break;
+        const amt = Math.min(rest, Math.max(t.total - t.paid, 0));
+        if (amt > 0) { t.paid += amt; rest -= amt; allocations.push({ payment: p, invoice: t, amount: amt }); }
+      }
     }
     if (rest > 0) leftovers.push({ p, rest });
   }
