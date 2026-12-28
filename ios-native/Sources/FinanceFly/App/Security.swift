@@ -2,12 +2,12 @@ import Foundation
 import LocalAuthentication
 import Security
 import SwiftUI
+import UIKit
 
 /// Face ID / Touch ID app lock. Falls back to the iPhone passcode, so the user is never locked out.
 @MainActor
 final class AppLock: ObservableObject {
     static let shared = AppLock()
-    static let unlockedNotification = Notification.Name("FinanceFlyUnlocked")
 
     @Published var locked: Bool
     @Published var enabled: Bool {
@@ -72,8 +72,7 @@ final class AppLock: ObservableObject {
     func unlock() async {
         if await authenticate(reason: "باز کردن FinanceFly") {
             unlockedAt = Date()
-            withAnimation(.easeOut(duration: 0.3)) { locked = false }
-            NotificationCenter.default.post(name: Self.unlockedNotification, object: nil)
+            locked = false
         }
     }
 
@@ -139,6 +138,68 @@ enum LoginStore {
     }
 }
 
+/// The session token for one server, stored in the iOS Keychain (this device only).
+enum TokenStore {
+    private static let service = "FinanceFly.token"
+
+    private static func query(_ server: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: server]
+    }
+
+    static func load(server: String) -> String? {
+        var q = query(server)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func save(_ token: String, server: String) {
+        delete(server: server)
+        var q = query(server)
+        q[kSecValueData as String] = Data(token.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    static func delete(server: String) {
+        SecItemDelete(query(server) as CFDictionary)
+    }
+}
+
+/// A window above the whole app (sheets included) for the lock and the privacy cover.
+@MainActor
+enum CoverWindow {
+    enum Kind { case lock, privacy }
+    private static var window: UIWindow?
+    private static var kind: Kind?
+
+    static func show(_ new: Kind, theme: String) {
+        if kind == new { return } // keep the lock view alive: recreating it would ask for Face ID again
+        hide()
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let w = UIWindow(windowScene: scene)
+        w.windowLevel = .alert + 1
+        w.overrideUserInterfaceStyle = theme == "light" ? .light : theme == "dark" ? .dark : .unspecified
+        let host: UIViewController = new == .lock
+            ? UIHostingController(rootView: LockView(lock: AppLock.shared))
+            : UIHostingController(rootView: PrivacyCover())
+        w.rootViewController = host
+        w.isHidden = false
+        window = w
+        kind = new
+    }
+
+    static func hide() {
+        window?.isHidden = true
+        window = nil
+        kind = nil
+    }
+}
+
 /// Full-screen lock shown at launch and after the app was in the background.
 struct LockView: View {
     @ObservedObject var lock: AppLock
@@ -146,31 +207,22 @@ struct LockView: View {
 
     var body: some View {
         ZStack {
-            Brand.green.ignoresSafeArea()
-
-            VStack(spacing: 22) {
+            Theme.bg.ignoresSafeArea()
+            VStack(spacing: 18) {
                 Spacer()
                 AppLogo()
                     .frame(width: 96, height: 96)
                     .scaleEffect(appeared ? 1 : 0.8)
                     .opacity(appeared ? 1 : 0)
-                Text("FinanceFly")
-                    .font(.system(size: 32, weight: .heavy))
-                    .foregroundStyle(.white)
-                Text("برای ادامه، هویت خود را تأیید کنید")
-                    .font(AppFont.font(.callout))
-                    .foregroundStyle(.white.opacity(0.75))
+                Text("FinanceFly").ff(.largeTitle, .bold).foregroundStyle(Theme.ink)
+                Text("برای ادامه، هویت خود را تأیید کنید").ff(.callout).foregroundStyle(Theme.muted)
                 Spacer()
                 Button {
                     Task { await lock.unlock() }
                 } label: {
                     Label("باز کردن با \(lock.biometryName)", systemImage: lock.biometryIcon)
-                        .font(AppFont.font(.headline, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .foregroundStyle(Brand.green)
-                        .background(Brand.lime, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
+                .buttonStyle(FilledButtonStyle())
                 .padding(.horizontal, 28)
                 .padding(.bottom, 30)
             }
@@ -189,7 +241,7 @@ struct LockView: View {
 struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            Brand.green.ignoresSafeArea()
+            Theme.bg.ignoresSafeArea()
             AppLogo().frame(width: 84, height: 84)
         }
     }
