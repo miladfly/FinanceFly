@@ -68,7 +68,7 @@ private final class Canvas {
 
     func textHeight(_ s: String, width w: CGFloat, font: UIFont) -> CGFloat {
         guard !s.isEmpty else { return 0 }
-        let box = (s as NSString).boundingRect(with: CGSize(width: w, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],
+        let box = (Fmt.isolateNumbers(s) as NSString).boundingRect(with: CGSize(width: w, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                attributes: attributes(font, Ink.text, .right), context: nil)
         return ceil(box.height)
     }
@@ -79,7 +79,7 @@ private final class Canvas {
               align: NSTextAlignment = .right) -> CGFloat {
         let h = textHeight(s, width: w, font: font)
         if context != nil && h > 0 {
-            (s as NSString).draw(with: CGRect(x: right - w, y: top, width: w, height: h), options: [.usesLineFragmentOrigin, .usesFontLeading],
+            (Fmt.isolateNumbers(s) as NSString).draw(with: CGRect(x: right - w, y: top, width: w, height: h), options: [.usesLineFragmentOrigin, .usesFontLeading],
                                  attributes: attributes(font, color, align), context: nil)
         }
         return h

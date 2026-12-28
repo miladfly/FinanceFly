@@ -223,11 +223,20 @@ export function InvoicePaper({ inv, settings }) {
   );
 }
 
+// card, account and phone numbers written in groups stay left-to-right inside Persian lines
+const isolateNumbers = (s) => s.replace(/(?:[A-Za-z]{2} ?)?[0-9۰-۹]+(?:[ \-–][0-9۰-۹]+)+/g, (found) => {
+  const digits = found.replace(/[^0-9۰-۹]/g, '').length;
+  const groups = found.split(/[ \-–]/).filter(Boolean).length;
+  const phone = /^[0۰]/.test(found) && digits >= 7;
+  return groups >= 3 || digits >= 9 || phone ? `\u2066${found}\u2069` : found;
+});
+
 // keeps numbers like card numbers / IBAN in the right order inside RTL lines ("label: value")
 function BidiLines({ text }) {
   return (
     <div className="bidi-lines">
-      {String(text).split('\n').map((line, i) => {
+      {String(text).split('\n').map((raw, i) => {
+        const line = isolateNumbers(raw);
         const m = line.match(/^([^:：]*[:：])\s*(.*)$/);
         return m ? <div key={i}>{m[1]} <bdi dir="auto">{m[2]}</bdi></div> : <div key={i}><bdi dir="auto">{line || '\u00a0'}</bdi></div>;
       })}

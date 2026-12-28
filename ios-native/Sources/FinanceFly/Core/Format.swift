@@ -67,6 +67,28 @@ enum Fmt {
         return parts.joined(separator: " و ")
     }
 
+    /// SwiftUI lays out a `Text` made only of interpolated values left to right. A right-to-left
+    /// mark at the start keeps the Persian reading order; pass the result as a plain `String`.
+    static func rtl(_ s: String) -> String { "\u{200F}" + s }
+
+    private static let digitGroups = try? NSRegularExpression(pattern: "(?:[A-Za-z]{2} ?)?[0-9۰-۹]+(?:[ \\-–][0-9۰-۹]+)+")
+
+    /// Isolates card, account and phone numbers written in groups ("6037-9975-…") inside free text,
+    /// which would otherwise be drawn with the groups in reverse order in a Persian line.
+    static func isolateNumbers(_ s: String) -> String {
+        guard let re = digitGroups else { return s }
+        var out = s
+        for match in re.matches(in: s, range: NSRange(s.startIndex..., in: s)).reversed() {
+            guard let range = Range(match.range, in: out) else { continue }
+            let found = String(out[range])
+            let digits = found.filter { $0.isNumber }.count
+            let groups = found.split(whereSeparator: { " -–".contains($0) }).count
+            let phone = (found.hasPrefix("0") || found.hasPrefix("۰")) && digits >= 7
+            if groups >= 3 || digits >= 9 || phone { out.replaceSubrange(range, with: ltr(found)) }
+        }
+        return out
+    }
+
     /// Keep numbers, codes and phone numbers in their left-to-right order inside Persian text.
     static func ltr(_ s: String) -> String { "\u{2066}" + s + "\u{2069}" }
 
