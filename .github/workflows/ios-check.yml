@@ -1,0 +1,26 @@
+# Temporary: compiles the SwiftUI app on macOS while it is being written. Removed afterwards.
+name: ios-check
+on:
+  push:
+    branches: [claude/festive-lamport-b6lg74]
+    paths: [ios-native/**, .ci/**, .github/workflows/ios-check.yml]
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: ios-check
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: bash .ci/build.sh "${{ matrix.os }}"
