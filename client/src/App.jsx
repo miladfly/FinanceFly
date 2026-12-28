@@ -79,6 +79,7 @@ function Shell({ user, onLogout }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('ff-theme', theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#191d2c' : '#ffffff');
     if (isNative()) import('@capacitor/status-bar').then(({ StatusBar, Style }) => StatusBar.setStyle({ style: Style.Dark })).catch(() => {});
   }, [theme]);
   if (settings.data) { window.__currency = settings.data.currency || 'تومان'; document.title = settings.data.business_name || 'FinanceFly'; }

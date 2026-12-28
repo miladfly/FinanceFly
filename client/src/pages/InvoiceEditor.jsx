@@ -111,7 +111,7 @@ export default function InvoiceEditor() {
                   <input className="input" placeholder="مثلاً سوییچ سیسکو ۲۴ پورت" value={it.description} onChange={(e) => setItem(i, 'description', e.target.value)} />
                   <input className="input ltr" type="number" min="0" step="any" title="تعداد" placeholder="تعداد" value={it.quantity} onChange={(e) => setItem(i, 'quantity', e.target.value)} />
                   <MoneyInput value={it.unit_price} onChange={(x) => setItem(i, 'unit_price', x)} showWords={false} placeholder={isPurchase ? 'قیمت خرید' : 'قیمت واحد'} />
-                  {isSale && <MoneyInput value={it.unit_cost} onChange={(x) => setItem(i, 'unit_cost', x)} showWords={false} placeholder="قیمت خرید (برای سود)" />}
+                  {isSale && <MoneyInput value={it.unit_cost} onChange={(x) => setItem(i, 'unit_cost', x)} showWords={false} placeholder="قیمت خرید" />}
                   <span className="line-total">{fmtMoney(Number(it.quantity || 0) * parseNumber(it.unit_price))}</span>
                   <button type="button" className="icon-btn" disabled={v.items.length === 1} onClick={() => set('items', v.items.filter((_, idx) => idx !== i))}><Icon name="trash" size={15} /></button>
                 </div>
