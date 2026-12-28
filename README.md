@@ -43,9 +43,11 @@ docker compose up -d --build
 
 لاگ سرور در `data\server.log` ذخیره می‌شود.
 
-## اپ iOS
+## اپ موبایل
 
-نسخه Swift قابل ساخت با xtool روی لینوکس در [ios-native](ios-native/README.md) است. راهنمای نسخه Capacitor/Xcode در [IOS.md](IOS.md) است: ساخت اپ با Xcode، تعیین آدرس سرور و راه جایگزین «Add to Home Screen» بدون مک.
+- **آیفون:** اپ کاملاً بومی SwiftUI در [ios-native](ios-native/README.md)، قابل ساخت و نصب با xtool روی لینوکس.
+- **اندروید:** [android-native](android-native/README.md).
+- نسخه قدیمی Capacitor/Xcode (پوشه `ios` و [IOS.md](IOS.md)) دیگر به‌روز نمی‌شود.
 
 ## اجرا بدون Docker
 
