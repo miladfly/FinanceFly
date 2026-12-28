@@ -175,6 +175,10 @@ struct InvoiceRow: View {
         var parts: [String] = []
         if showParty, let n = invoice.number, !n.isEmpty { parts.append(Fmt.ltr(n)) }
         parts.append(Fmt.date(invoice.date))
+        if invoice.isQuote {
+            if let n = invoice.invoiceNumber, !n.isEmpty { parts.append("فاکتور \(Fmt.ltr(n))") }
+            else if let v = invoice.validUntil, !v.isEmpty { parts.append("اعتبار تا \(Fmt.date(v))") }
+        }
         if let key = invoice.periodKey { parts.append("بابت \(Fmt.period(key))") }
         else if let t = invoice.contractTitle { parts.append(t) }
         return parts.joined(separator: " · ")
@@ -189,6 +193,91 @@ struct InvoiceRow: View {
             .padding(.vertical, 5)
             .padding(.horizontal, 4)
             .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+/// Price offers for customers; an accepted one becomes a sale invoice with one tap.
+struct QuotesScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var data = Loader<[Invoice]>()
+    @State private var tab = "all"
+    @State private var query = ""
+    @State private var export: ExportFile?
+
+    var body: some View {
+        Screen(refresh: { await load() }) {
+            Button {
+                model.sheet = .invoice(InvoiceSeed(kind: "quote"))
+            } label: {
+                Label("پیش‌فاکتور جدید", systemImage: "plus")
+            }
+            .buttonStyle(FilledButtonStyle())
+            Loaded(loader: data, retry: load) { list in content(list) }
+        }
+        .pageTitle("پیش‌فاکتورها")
+        .task(id: model.version) { await load() }
+        .sheet(item: $export) { ShareSheet(url: $0.url) }
+    }
+
+    private func load() async {
+        await data.load { try await model.get("/quotes") }
+    }
+
+    private static func isOpen(_ q: Invoice) -> Bool { q.state == "sent" || q.state == "draft" }
+    private static func isWon(_ q: Invoice) -> Bool { q.state == "accepted" || q.state == "converted" }
+
+    private func filtered(_ list: [Invoice]) -> [Invoice] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return list.filter { r in
+            switch tab {
+            case "open": if !Self.isOpen(r) { return false }
+            case "won": if !Self.isWon(r) { return false }
+            case "closed": if Self.isOpen(r) || Self.isWon(r) { return false }
+            default: break
+            }
+            if q.isEmpty { return true }
+            let text = "\(r.number ?? "") \(r.partyName ?? "") \(r.notes ?? "")"
+            return text.localizedCaseInsensitiveContains(q) || Fmt.fa(text).localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ list: [Invoice]) -> some View {
+        let rows = filtered(list)
+        let won = list.filter(Self.isWon)
+        let decided = list.filter { !Self.isOpen($0) }.count
+        let rate = decided > 0 ? Int((Double(won.count) / Double(decided) * 100).rounded()) : 0
+        HStack(spacing: 10) {
+            StatTile(title: "در انتظار پاسخ", value: list.filter(Self.isOpen).reduce(0) { $0 + $1.total },
+                     subtitle: "\(Fmt.fa(list.filter(Self.isOpen).count)) مورد")
+            StatTile(title: "تأیید شده", value: won.reduce(0) { $0 + $1.total }, color: Theme.green,
+                     subtitle: "نرخ تأیید \(Fmt.fa(rate))٪")
+        }
+        Segmented(options: [("all", "همه"), ("open", "در انتظار"), ("won", "تأیید شده"), ("closed", "رد/منقضی")], selection: $tab)
+        SearchBox(text: $query, placeholder: "شماره، نام مشتری...")
+        if rows.isEmpty {
+            EmptyState(icon: "doc.text.magnifyingglass", title: "پیش‌فاکتوری پیدا نشد",
+                       message: list.isEmpty ? "برای مشتری قیمت بدهید؛ بعد از تأیید، با یک دکمه فاکتور فروش صادر می‌شود." : "فیلتر را تغییر دهید.")
+        }
+        ForEach(rows) { r in
+            InvoiceRow(invoice: r) { model.open(.quote(r.id)) }
+        }
+        if !rows.isEmpty {
+            Button {
+                exportCSV(rows)
+            } label: {
+                Label("خروجی اکسل", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(SoftButtonStyle(full: true))
+        }
+    }
+
+    private func exportCSV(_ rows: [Invoice]) {
+        let data = CSV.make(["شماره", "تاریخ", "مشتری", "اعتبار تا", "مبلغ", "وضعیت", "فاکتور"], rows.map { r in
+            [r.number ?? "", Fmt.date(r.date), r.partyName ?? "", r.validUntil.map { Fmt.date($0) } ?? "",
+             String(Int(r.total.rounded())), Labels.quoteState(r.state).text, r.invoiceNumber ?? ""]
+        })
+        export = ExportFile.write(data, name: "quotes.csv")
     }
 }
 
