@@ -65,7 +65,15 @@ export const api = {
 export const swiftApp = () => typeof window !== 'undefined' && !!window.FinanceFlyNative;
 
 /** Send a message to the Swift app (no-op in a normal browser). */
-export const postNative = (msg) => { try { window.webkit?.messageHandlers?.ff?.postMessage(msg); } catch { /* not in the app */ } };
+export const postNative = (msg) => {
+  try {
+    const ff = window.webkit?.messageHandlers?.ff;
+    if (ff) ff.postMessage(msg);
+    else window.FinanceFlyNative?.post?.(JSON.stringify(msg)); // the Android app, before its page script is in
+  } catch { /* not in the app */ }
+};
+/** The Android app (android-native): same bridge, its user agent says which one. */
+export const androidApp = () => swiftApp() && /FinanceFlyAndroid/.test(navigator.userAgent);
 /** Functions the Swift app can call: window.FinanceFlyApp.navigate('/x'), .quick('in'), ... */
 export const exposeToNative = (fns) => { window.FinanceFlyApp = { ...(window.FinanceFlyApp || {}), ...fns }; };
 if (swiftApp()) document.documentElement.classList.add('swift-app');

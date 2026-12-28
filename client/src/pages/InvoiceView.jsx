@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, isNative, swiftApp } from '../api.js';
+import { androidApp, api, isNative, swiftApp } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Badge, Button, Card, Loading, Money, StatusBadge, refreshAll, useData, useToast } from '../components/ui.jsx';
 import { DeleteInvoiceModal, PaymentModal } from '../components/forms.jsx';
@@ -50,7 +50,9 @@ export default function InvoiceView() {
         <div className="paper-wrap">
           <InvoicePaper inv={inv} settings={settings} />
           {isNative() ? <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای چاپ یا PDF این فاکتور، آن را در نسخه وب (کامپیوتر یا Safari) باز کنید.</p> : (swiftApp()
-            ? <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> در پنجره چاپ می‌توانید با AirPrint چاپ کنید، یا با دکمه اشتراک‌گذاری، PDF فاکتور را برای مشتری بفرستید.</p>
+            ? <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> {androidApp()
+              ? 'در پنجره چاپ، چاپگر را انتخاب کنید یا «Save as PDF» را بزنید و فایل PDF فاکتور را برای مشتری بفرستید.'
+              : 'در پنجره چاپ می‌توانید با AirPrint چاپ کنید، یا با دکمه اشتراک‌گذاری، PDF فاکتور را برای مشتری بفرستید.'}</p>
             : <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> برای فایل PDF، در پنجره چاپ گزینه «Save as PDF» یا «Microsoft Print to PDF» را انتخاب کنید.</p>)}
         </div>
 

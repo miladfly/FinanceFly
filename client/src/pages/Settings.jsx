@@ -115,7 +115,7 @@ export default function Settings() {
         {!isNative() && <div className="row gap-s wrap">
           <a className="btn btn-primary" href="/api/backup" download>دانلود فایل پشتیبان</a>
           <Button variant="soft" icon="upload" onClick={() => file.current?.click()}>بازیابی از فایل</Button>
-          <input ref={file} type="file" accept="application/json" hidden onChange={(e) => restore(e.target.files[0])} />
+          <input ref={file} type="file" accept="application/json" hidden onChange={(e) => { restore(e.target.files[0]); e.target.value = ''; }} />
         </div>}
       </Card>
     </div>

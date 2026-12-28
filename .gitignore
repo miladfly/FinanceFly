@@ -12,3 +12,11 @@ client/public/fonts/*.ttf
 client/public/fonts/*.otf
 ios-native/Resources/Fonts/*.ttf
 ios-native/Resources/Fonts/*.otf
+
+# Android app: build output, signing key and licensed fonts stay local
+android-native/build/
+android-native/fonts/*
+!android-native/fonts/README.md
+*.apk
+*.jks
+*.pass

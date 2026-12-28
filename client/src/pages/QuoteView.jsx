@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, isNative, swiftApp } from '../api.js';
+import { androidApp, api, isNative, swiftApp } from '../api.js';
 import { useLookups } from '../App.jsx';
 import { Button, Card, Loading, Money, Segmented, refreshAll, useConfirm, useData, useToast } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
@@ -61,7 +61,9 @@ export default function QuoteView() {
       <div className="invoice-layout">
         <div className="paper-wrap">
           <InvoicePaper inv={q} settings={settings} />
-          <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> {swiftApp()
+          <p className="muted small no-print print-tip"><Icon name="sparkle" size={14} /> {androidApp()
+            ? 'در پنجره چاپ، چاپگر را انتخاب کنید یا «Save as PDF» را بزنید و فایل PDF پیش‌فاکتور را برای مشتری بفرستید.'
+            : swiftApp()
             ? 'در پنجره چاپ می‌توانید با AirPrint چاپ کنید، یا با دکمه اشتراک‌گذاری، PDF پیش‌فاکتور را برای مشتری بفرستید.'
             : 'برای فایل PDF، در پنجره چاپ گزینه «Save as PDF» یا «Microsoft Print to PDF» را انتخاب کنید.'}</p>
         </div>

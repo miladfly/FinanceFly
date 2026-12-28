@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, exposeToNative, getServer, postNative, swiftApp } from '../api.js';
+import { androidApp, api, exposeToNative, getServer, postNative, swiftApp } from '../api.js';
 import { Button, Field, Input } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
@@ -62,7 +62,7 @@ export default function Login({ needsSetup, businessName, onDone, onChangeServer
         <Button type="submit" loading={busy} className="block">{needsSetup ? 'ساخت حساب و ورود' : 'ورود'}</Button>
         {face && !needsSetup && (
           <button type="button" className="face-login" onClick={() => postNative({ action: 'faceLogin' })} disabled={busy}>
-            <Icon name="faceid" size={20} /> ورود با {face}
+            <Icon name={androidApp() ? 'fingerprint' : 'faceid'} size={20} /> ورود با {face}
           </button>
         )}
         {onChangeServer && (
