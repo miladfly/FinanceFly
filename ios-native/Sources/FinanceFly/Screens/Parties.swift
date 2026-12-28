@@ -309,7 +309,7 @@ struct PartyDetailScreen: View {
 
     private func exportLedger(_ d: PartyDetail) {
         let data = CSV.make(["تاریخ", "شرح", "بدهکار", "بستانکار", "مانده"], d.entries.map { e in
-            [e.type == "opening" ? "" : Fmt.date(e.date ?? ""), e.title, String(Int(e.debit)), String(Int(e.credit)), String(Int(e.balance))]
+            [e.type == "opening" ? "" : Fmt.date(e.date), e.title, String(Int(e.debit)), String(Int(e.credit)), String(Int(e.balance))]
         })
         export = ExportFile.write(data, name: "ledger.csv")
     }
@@ -317,7 +317,7 @@ struct PartyDetailScreen: View {
     private func delete() async {
         do {
             let r = try await model.send("DELETE", "/parties/\(partyId)")
-            model.changed(r.archived?.on == true ? "بایگانی شد" : "حذف شد")
+            model.changed(r.archived == true ? "بایگانی شد" : "حذف شد")
             dismiss()
         } catch {
             model.notify(error.localizedDescription, error: true)
