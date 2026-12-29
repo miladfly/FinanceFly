@@ -19,6 +19,7 @@ struct InvoicesScreen: View {
             Loaded(loader: data, retry: load) { list in content(list) }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .coversStatusBar()
         .task(id: model.version) { await load() }
         .sheet(item: $export) { ShareSheet(url: $0.url) }
     }

@@ -342,6 +342,13 @@ struct RowButton<Content: View>: View {
 }
 
 extension View {
+    /// Tab roots hide the navigation bar: keep scrolled content from showing behind the clock.
+    func coversStatusBar() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(Theme.bg, ignoresSafeAreaEdges: .top)
+        }
+    }
+
     /// Pushed screens: inline title and the app background.
     func pageTitle(_ title: String) -> some View {
         navigationTitle(title).navigationBarTitleDisplayMode(.inline)

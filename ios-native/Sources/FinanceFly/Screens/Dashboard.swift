@@ -29,6 +29,7 @@ struct DashboardScreen: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .coversStatusBar()
         .task(id: "\(model.version)-\(period)") { await load() }
         .onChange(of: view) { _, _ in showAll = false }
     }

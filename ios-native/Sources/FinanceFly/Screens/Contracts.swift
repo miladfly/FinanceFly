@@ -13,6 +13,7 @@ struct ContractsScreen: View {
             Loaded(loader: data, retry: load) { list in content(list) }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .coversStatusBar()
         .task(id: model.version) { await load() }
         .sheet(item: $removing) { c in
             DeleteContractSheet(contract: c).environmentObject(model)
