@@ -297,15 +297,6 @@ struct InvoiceRef: Decodable, Hashable {
     var number: String?
 }
 
-struct DashTotals: Decodable {
-    var receivable: Double
-    var payable: Double
-    var monthIn: Double
-    var monthOut: Double
-    var monthSales: Double
-    var monthProfit: Double
-}
-
 struct Arrear: Decodable, Hashable {
     var invoiceId: Int
     var periodKey: String?
@@ -357,20 +348,81 @@ struct ChartPoint: Decodable, Hashable {
     private enum CodingKeys: String, CodingKey { case key, jy, jm, inAmount = "in", out }
 }
 
-struct NameBalance: Decodable, Hashable, Identifiable {
+/// A company's open amount on one kind of invoice.
+struct PartyOwed: Decodable, Hashable, Identifiable {
     var id: Int
     var name: String?
     var balance: Double
+    var count: Int
+}
+
+/// The contracts dashboard: contract bills only.
+struct ContractFigures: Decodable {
+    var receivable: Double
+    var running: Int
+    var monthly: Double
+    var received: Double
+    var myShare: Double
+    var overdue: [OpenInvoice]
+    var cheques: [Payment]
+    /// in = received for contracts, out = my share of it
+    var chart: [ChartPoint]
+}
+
+struct DashQuote: Decodable, Hashable, Identifiable {
+    var id: Int
+    var number: String?
+    var partyId: Int
+    var partyName: String?
+    var date: String
+    var validUntil: String?
+    var total: Double
+    var state: String
+}
+
+struct RecentInvoice: Decodable, Hashable, Identifiable {
+    var id: Int
+    var kind: String
+    var number: String?
+    var partyId: Int
+    var partyName: String?
+    var date: String
+    var total: Double
+    var status: String
+}
+
+/// The invoices dashboard: buying and selling only.
+struct TradeFigures: Decodable {
+    var sales: Double
+    var collected: Double
+    var purchases: Double
+    var profit: Double
+    var receivable: Double
+    var payable: Double
+    var overdue: [OpenInvoice]
+    var payables: [OpenInvoice]
+    var cheques: [Payment]
+    /// in = sales, out = purchases
+    var chart: [ChartPoint]
+    var debtors: [PartyOwed]
+    var creditors: [PartyOwed]
+    var quotes: [DashQuote]
+    var recent: [RecentInvoice]
+}
+
+/// Balances brought over from before the app; they belong to neither dashboard.
+struct OpeningBalances: Decodable {
+    var receivable: Double
+    var payable: Double
 }
 
 struct Dashboard: Decodable {
     var period: String
     var today: String
-    var totals: DashTotals
     var contractMonth: [ContractMonth]
-    var overdue: [OpenInvoice]
-    var payables: [OpenInvoice]
-    var cheques: [Payment]
-    var chart: [ChartPoint]
     var partners: [Partner]
+    // nil when the server is older than this app
+    var contracts: ContractFigures?
+    var trade: TradeFigures?
+    var opening: OpeningBalances?
 }

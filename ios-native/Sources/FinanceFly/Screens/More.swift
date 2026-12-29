@@ -29,7 +29,7 @@ struct MoreScreen: View {
                     Button("خروج", role: .destructive) { Task { await model.signOut() } }
                     Button("انصراف", role: .cancel) {}
                 }
-            Text("FinanceFly · build 6")
+            Text("FinanceFly · build 7")
                 .ff(.caption2)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)

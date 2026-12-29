@@ -3,10 +3,10 @@ import SwiftUI
 struct InvoicesScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var data = Loader<[Invoice]>()
-    @State private var kind = "all"
     @State private var status = ""
     @State private var query = ""
     @State private var export: ExportFile?
+    private var kind: String { model.invoiceKind }
 
     private static let statusOptions: [(String, String)] = [
         ("", "همه وضعیت‌ها"), ("open", "باز (مانده‌دار)"), ("overdue", "معوق"), ("paid", "تسویه شده"),
@@ -66,7 +66,7 @@ struct InvoicesScreen: View {
     @ViewBuilder
     private func content(_ list: [Invoice]) -> some View {
         let rows = filtered(list)
-        Segmented(options: [("all", "همه"), ("sale", "فروش"), ("purchase", "خرید"), ("service", "قرارداد")], selection: $kind)
+        Segmented(options: [("all", "همه"), ("sale", "فروش"), ("purchase", "خرید"), ("service", "قرارداد")], selection: $model.invoiceKind)
         stats(rows)
         HStack(spacing: 8) {
             SearchBox(text: $query, placeholder: "شماره، نام، قرارداد...")

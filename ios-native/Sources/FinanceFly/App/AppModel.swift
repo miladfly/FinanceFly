@@ -77,6 +77,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var version = 0
 
     @Published var tab: AppTab = .home
+    /// which invoices the invoices tab shows; the dashboard sets it when it links there
+    @Published var invoiceKind = "all"
     @Published var paths: [AppTab: [Route]] = [:]
     @Published var sheet: SheetRoute?
     @Published var toast: Toast?

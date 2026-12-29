@@ -59,11 +59,11 @@ enum Labels {
     static func interval(_ i: Int) -> String { intervals.first { $0.0 == i }?.1 ?? "ماهانه" }
 }
 
-// MARK: - Dashboard: what needs doing today
+// MARK: - Dashboards: what needs doing today
 
 struct Job: Identifiable, Hashable {
-    enum Kind: Hashable { case receive, pay, cheque }
-    enum Look: Hashable { case late, lateCheque, cheque, purchase }
+    enum Kind: Hashable { case receive, pay, cheque, quote }
+    enum Look: Hashable { case late, lateCheque, cheque, purchase, accepted }
     var id: String
     var kind: Kind
     var look: Look
@@ -72,16 +72,18 @@ struct Job: Identifiable, Hashable {
     var partyId: Int
     var amount: Double
     var detail: String
-    /// set when the group is exactly one invoice
+    /// the oldest open invoice of the group, so the money stays on the dashboard's side
     var invoiceId: Int?
     /// who usually receives this customer's money
     var partnerId: Int?
+    var quoteId: Int?
 
     var tag: String {
         switch look {
         case .late: return "معوق"
         case .purchase: return "پرداخت"
         case .lateCheque, .cheque: return "چک"
+        case .accepted: return "تأیید شده"
         }
     }
 }
@@ -103,7 +105,7 @@ enum Jobs {
             if names.count == 1 { return "بابت \(first)" }
             return "بابت \(names.dropLast().joined(separator: "، ")) و \(last)"
         }
-        if list.count == 1, let one = list.first { return "\(Labels.kind(one.kind)) \(one.number ?? "")" }
+        if list.count == 1, let one = list.first { return "\(Labels.kind(one.kind)) \(Fmt.ltr(one.number ?? ""))" }
         return "\(Fmt.fa(list.count)) فاکتور"
     }
 
@@ -113,6 +115,8 @@ enum Jobs {
         var sum: Double
         var list: [OpenInvoice]
         var due: String
+
+        var oldestId: Int? { list.min { ($0.date, $0.id) < ($1.date, $1.id) }?.id }
     }
 
     /// Group open invoices by company; the group is as urgent as its oldest due date.
@@ -131,35 +135,56 @@ enum Jobs {
         return groups
     }
 
-    /// Late customers, supplier bills and cheques coming due, most urgent first.
-    static func from(_ data: Dashboard) -> [Job] {
-        let today = data.today
+    /// Late customers. `receiverOf` names who usually collects from that company.
+    static func receive(_ overdue: [OpenInvoice], today: String, receiverOf: (Int) -> Int? = { _ in nil }) -> [Job] {
         let year = Jalali.jdate(today)?.y ?? 0
-        var jobs: [Job] = []
-        for g in byParty(data.overdue) {
-            jobs.append(Job(id: "in-\(g.partyId)", kind: .receive, look: .late, due: g.due, title: g.name, partyId: g.partyId,
-                            amount: g.sum, detail: "\(billedFor(g.list, year: year)) · \(Fmt.fa(Jalali.daysBetween(g.due, today))) روز تاخیر",
-                            invoiceId: g.list.count == 1 ? g.list[0].id : nil,
-                            partnerId: data.contractMonth.first { $0.partyId == g.partyId }?.receiverId))
+        return byParty(overdue).map { g in
+            Job(id: "in-\(g.partyId)", kind: .receive, look: .late, due: g.due, title: g.name, partyId: g.partyId, amount: g.sum,
+                detail: "\(billedFor(g.list, year: year)) · \(Fmt.fa(Jalali.daysBetween(g.due, today))) روز تاخیر",
+                invoiceId: g.oldestId, partnerId: receiverOf(g.partyId), quoteId: nil)
         }
-        let payables = data.payables.filter { p in
+    }
+
+    /// Supplier bills due within 30 days.
+    static func pay(_ payables: [OpenInvoice], today: String) -> [Job] {
+        let soon = payables.filter { p in
             guard let due = p.dueDate else { return false }
             return Jalali.daysBetween(today, due) <= 30
         }
-        for g in byParty(payables) {
+        return byParty(soon).map { g in
             let d = Jalali.daysBetween(today, g.due)
-            jobs.append(Job(id: "out-\(g.partyId)", kind: .pay, look: d < 0 ? .late : .purchase, due: g.due, title: g.name, partyId: g.partyId,
-                            amount: g.sum, detail: "پرداخت خرید · \(dueIn(d))", invoiceId: g.list.count == 1 ? g.list[0].id : nil, partnerId: nil))
+            return Job(id: "out-\(g.partyId)", kind: .pay, look: d < 0 ? .late : .purchase, due: g.due, title: g.name, partyId: g.partyId,
+                       amount: g.sum, detail: "پرداخت خرید · \(dueIn(d))", invoiceId: g.oldestId, partnerId: nil, quoteId: nil)
         }
-        for c in data.cheques {
-            guard let due = c.chequeDueDate, Jalali.daysBetween(today, due) <= 14 else { continue }
+    }
+
+    /// Cheques due within 14 days.
+    static func cheques(_ list: [Payment], today: String) -> [Job] {
+        list.compactMap { c in
+            guard let due = c.chequeDueDate, Jalali.daysBetween(today, due) <= 14 else { return nil }
             let d = Jalali.daysBetween(today, due)
-            let bank = (c.chequeBank?.isEmpty == false) ? " · بانک \(c.chequeBank!)" : ""
-            jobs.append(Job(id: "cheque-\(c.id)", kind: .cheque, look: d < 0 ? .lateCheque : .cheque, due: due, title: "چک \(c.partyName ?? "")",
-                            partyId: c.partyId, amount: c.amount, detail: "\(c.isIn ? "دریافتی" : "پرداختی")\(bank) · \(dueIn(d))",
-                            invoiceId: nil, partnerId: nil))
+            var bank = ""
+            if let b = c.chequeBank?.trimmingCharacters(in: .whitespaces), !b.isEmpty {
+                bank = " · \(b.hasPrefix("بانک") ? b : "بانک \(b)")"
+            }
+            return Job(id: "cheque-\(c.id)", kind: .cheque, look: d < 0 ? .lateCheque : .cheque, due: due, title: "چک \(c.partyName ?? "")",
+                       partyId: c.partyId, amount: c.amount, detail: "\(c.isIn ? "دریافتی" : "پرداختی")\(bank) · \(dueIn(d))",
+                       invoiceId: nil, partnerId: nil, quoteId: nil)
         }
-        return jobs.enumerated().sorted { ($0.element.due, $0.offset) < ($1.element.due, $1.offset) }.map(\.element)
+    }
+
+    /// Quotes the customer accepted that still have no invoice.
+    static func quotes(_ list: [DashQuote]) -> [Job] {
+        list.filter { $0.state == "accepted" }.map { q in
+            Job(id: "quote-\(q.id)", kind: .quote, look: .accepted, due: q.date, title: q.partyName ?? "—", partyId: q.partyId,
+                amount: q.total, detail: "پیش‌فاکتور \(Fmt.ltr(q.number ?? "")) تأیید شده و هنوز فاکتور نشده",
+                invoiceId: nil, partnerId: nil, quoteId: q.id)
+        }
+    }
+
+    /// Most urgent first; equal dates keep their order.
+    static func sorted(_ jobs: [Job]) -> [Job] {
+        jobs.enumerated().sorted { ($0.element.due, $0.offset) < ($1.element.due, $1.offset) }.map(\.element)
     }
 }
 
@@ -189,7 +214,8 @@ enum PaymentRules {
     }
 
     /// What this amount pays, the way the server applies it: the chosen invoice (for a contract, its months
-    /// oldest first), then the other open invoices oldest first; anything left is a credit.
+    /// oldest first), then the other open invoices oldest first (those of the same kind before the rest);
+    /// anything left is a credit.
     static func plan(open: [Invoice], selected: Int?, amount: Double) -> [PlanLine] {
         var rest = amount
         guard rest > 0 else { return [] }
@@ -197,6 +223,7 @@ enum PaymentRules {
         var order: [Invoice] = []
         if let sel = owing.first(where: { $0.id == selected }) {
             order = sel.contractId == nil ? [sel] : owing.filter { $0.contractId == sel.contractId }
+            order += owing.filter { $0.kind == sel.kind }
         }
         order += owing
         var out: [PlanLine] = []

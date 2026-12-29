@@ -29,9 +29,12 @@ struct Ring: View {
     }
 }
 
-/// Money received and paid, month by month. Tap a month for its numbers.
+/// Two amounts per month (received and paid unless named otherwise). Tap a month for its numbers.
 struct MonthBars: View {
     let points: [ChartPoint]
+    var inLabel = "دریافتی"
+    /// nil shows the first amount only
+    var outLabel: String? = "پرداختی"
     @State private var picked: String?
 
     private var top: Double { max(points.map { max($0.inAmount, $0.out) }.max() ?? 0, 1) }
@@ -43,8 +46,8 @@ struct MonthBars: View {
                 HStack(spacing: 14) {
                     Text(Fmt.period(current.key)).ff(.subheadline, .bold).foregroundStyle(Theme.ink)
                     Spacer()
-                    legend("دریافتی", Theme.seriesIn, current.inAmount)
-                    legend("پرداختی", Theme.seriesOut, current.out)
+                    legend(inLabel, Theme.seriesIn, current.inAmount)
+                    if let outLabel { legend(outLabel, Theme.seriesOut, current.out) }
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
@@ -73,7 +76,7 @@ struct MonthBars: View {
             VStack(spacing: 6) {
                 HStack(alignment: .bottom, spacing: 2) {
                     bar(p.inAmount, Theme.seriesIn)
-                    bar(p.out, Theme.seriesOut)
+                    if outLabel != nil { bar(p.out, Theme.seriesOut) }
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 Text(Jalali.months[p.jm - 1])
@@ -88,7 +91,7 @@ struct MonthBars: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(Jalali.months[p.jm - 1]): دریافتی \(Fmt.money(p.inAmount))، پرداختی \(Fmt.money(p.out))")
+        .accessibilityLabel("\(Jalali.months[p.jm - 1]): \(inLabel) \(Fmt.money(p.inAmount))" + (outLabel.map { "، \($0) \(Fmt.money(p.out))" } ?? ""))
     }
 
     private func bar(_ value: Double, _ color: Color) -> some View {
