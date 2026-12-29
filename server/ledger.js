@@ -9,7 +9,8 @@ const valid = (p) => !(p.method === 'cheque' && p.cheque_status === 'bounced');
  * a payment linked to any month of a contract pays that contract's months in order, oldest
  * first (a customer who pays one month pays the oldest month they owe, whichever month's
  * button was used). Whatever is left (and unlinked payments) is applied FIFO to the oldest
- * open invoices of the same party and direction.
+ * open invoices of the same party and direction; money meant for one side of the business
+ * (a sale invoice, or a contract bill) pays that side first.
  * Returns { invoices: Map(id -> {paid}), allocations: [{payment, invoice|null, amount}] }
  */
 export function computeAllocations() {
@@ -38,7 +39,9 @@ export function computeAllocations() {
   }
   for (const l of leftovers) {
     const dirKinds = l.p.direction === 'in' ? ['sale', 'service'] : ['purchase'];
-    for (const i of inv.values()) {
+    const meant = inv.get(l.p.invoice_id)?.kind;
+    const order = meant ? [...inv.values()].sort((a, b) => (a.kind !== meant) - (b.kind !== meant)) : inv.values();
+    for (const i of order) {
       if (l.rest <= 0) break;
       if (i.party_id !== l.p.party_id || !dirKinds.includes(i.kind)) continue;
       const amt = Math.min(l.rest, i.total - i.paid);
@@ -76,6 +79,17 @@ export function partyBalances() {
   return map;
 }
 
+/** Splits an amount by share percents; the last partner takes the rounding remainder. */
+export function splitShares(amount, shares) {
+  const totalPct = shares.reduce((s, x) => s + Number(x.percent), 0) || 100;
+  let given = 0;
+  return shares.map((s, idx) => {
+    const part = idx === shares.length - 1 ? amount - given : Math.round((amount * s.percent) / totalPct);
+    given += part;
+    return { partner_id: s.partner_id, part };
+  });
+}
+
 /**
  * Partner positions. For each received payment portion that is allocated to a contract
  * (service) invoice, the money is split by the invoice's share snapshot. Everything else
@@ -96,13 +110,7 @@ export function partnerPositions(allocs = computeAllocations().allocations) {
       try { shares = JSON.parse(a.invoice.shares_json); } catch { shares = null; }
     }
     if (!shares || !shares.length) { get(self).entitled += a.amount; continue; }
-    const totalPct = shares.reduce((s, x) => s + Number(x.percent), 0) || 100;
-    let given = 0;
-    shares.forEach((s, idx) => {
-      const part = idx === shares.length - 1 ? a.amount - given : Math.round((a.amount * s.percent) / totalPct);
-      given += part;
-      get(s.partner_id).entitled += part;
-    });
+    for (const s of splitShares(a.amount, shares)) get(s.partner_id).entitled += s.part;
   }
   for (const s of db.prepare('SELECT * FROM settlements').all()) {
     get(s.from_partner_id).settled_out += s.amount;

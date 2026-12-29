@@ -101,13 +101,15 @@ export function PaymentModal({ payment, direction = 'in', partyId, invoiceId, am
   const owedAll = byOldest.reduce((s, i) => s + i.remaining, 0);
 
   // What this amount pays, the way the server applies it: the chosen invoice (for a contract, its months
-  // oldest first), then the party's other open invoices oldest first; anything left is a credit.
+  // oldest first), then the party's other open invoices oldest first (those of the same kind before the rest);
+  // anything left is a credit.
   const plan = useMemo(() => {
     let rest = Number(v.amount) || 0;
     if (payment || rest <= 0) return [];
     const open = byOldest.filter((i) => i.remaining > 0);
     const sel = open.find((i) => i.id === Number(v.invoice_id));
-    const order = sel ? [...(sel.contract_id ? open.filter((i) => i.contract_id === sel.contract_id) : [sel]), ...open] : open;
+    const order = sel ? [...(sel.contract_id ? open.filter((i) => i.contract_id === sel.contract_id) : [sel]),
+      ...open.filter((i) => i.kind === sel.kind), ...open] : open;
     const out = [];
     const seen = new Set();
     for (const i of order) {

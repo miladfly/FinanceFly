@@ -599,6 +599,13 @@ textarea.input { height: auto; padding: 10px 13px; resize: vertical; }
 .hero-stats span { display: block; font-size: .76rem; color: var(--navy-ink-2); }
 .hero-stats b { font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
 
+.dash-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: min(100%, 440px); padding: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; }
+.dash-switch a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 10px; font-weight: 700; font-size: .88rem; color: var(--text-2); text-align: center; }
+.dash-switch a:hover { color: var(--text); }
+.dash-switch a.active { background: var(--btn-bg); color: var(--btn-ink); }
+.dash-switch a.active:hover { color: var(--btn-ink); }
+.hero-stats small { display: block; font-size: .72rem; color: var(--navy-ink-3); }
+
 .dash-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .dash-main, .dash-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .dash-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }

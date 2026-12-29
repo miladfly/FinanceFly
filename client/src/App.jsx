@@ -8,6 +8,7 @@ import { PaymentModal } from './components/forms.jsx';
 import { fmtDateLong, todayIso, weekdayName } from './utils.js';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import { DASHBOARDS, dashboardView } from './components/dash.jsx';
 import Invoices from './pages/Invoices.jsx';
 import InvoiceEditor from './pages/InvoiceEditor.jsx';
 import InvoiceView from './pages/InvoiceView.jsx';
@@ -25,7 +26,7 @@ const LookupCtx = createContext({ parties: [], partners: [], settings: {} });
 export const useLookups = () => useContext(LookupCtx);
 
 const NAV = [
-  { to: '/', icon: 'dashboard', label: 'داشبورد', end: true },
+  ...DASHBOARDS.map((d) => ({ ...d, end: true })), // one entry per dashboard
   { to: '/contracts', icon: 'contract', label: 'قراردادهای IT' },
   { to: '/invoices', icon: 'invoice', label: 'فاکتورها' },
   { to: '/quotes', icon: 'quote', label: 'پیش‌فاکتورها' },
@@ -98,11 +99,14 @@ function Shell({ user, onLogout }) {
             <div><strong>{settings.data?.business_name || 'FinanceFly'}</strong><span>مدیریت مالی خدمات IT</span></div>
           </div>
           <nav>
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-                <Icon name={n.icon} size={19} /><span>{n.label}</span>
-              </NavLink>
-            ))}
+            {NAV.map((n) => {
+              const other = n.view && n.view !== dashboardView(loc.search);
+              return (
+                <NavLink key={n.to} to={n.to} end={n.end} aria-current={other ? 'false' : 'page'} className={({ isActive }) => (isActive && !other ? 'active' : '')}>
+                  <Icon name={n.icon} size={19} /><span>{n.label}</span>
+                </NavLink>
+              );
+            })}
           </nav>
           <div className="sidebar-foot">
             <div className="user-chip"><span className="avatar">{user.username.slice(0, 1).toUpperCase()}</span><span>{user.username}</span></div>

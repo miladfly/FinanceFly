@@ -2,6 +2,7 @@ import express from 'express';
 import { db, tx, getSetting, setSetting, nextNumber, selfPartnerId } from './db.js';
 import { hashPassword, verifyPassword, checkLogin, issue, clear, currentUser, requireAuth, revokeSessions, loginThrottle, loginFailed, loginSucceeded, MIN_PASSWORD } from './auth.js';
 import { computeAllocations, invoiceStatus, partyBalances, partnerPositions } from './ledger.js';
+import { sideFigures } from './sides.js';
 import { generateContractInvoices, contractShares, contractSchedule, runningPeriod, stopContract } from './generator.js';
 import { isoToJ, jMonthRange, addJMonths, periodKey, todayIso } from './jalali.js';
 
@@ -663,8 +664,25 @@ api.get('/dashboard', wrap((req) => {
   const recent = db.prepare(`SELECT pay.*, p.name party_name, pr.name partner_name FROM payments pay JOIN parties p ON p.id = pay.party_id
     LEFT JOIN partners pr ON pr.id = pay.partner_id ORDER BY pay.date DESC, pay.id DESC LIMIT 8`).all();
 
+  // the two dashboards: contracts and buying/selling, each with its own figures
+  const sides = sideFigures({ invoices: invList, allocations, open, cheques, costs, range, today,
+    months: chart.map((m) => ({ ...m, ...jMonthRange(m.jy, m.jm) })) });
+  // quotes still waiting: for the customer's answer, or for being turned into an invoice
+  sides.trade.quotes = db.prepare('SELECT * FROM quotes WHERE invoice_id IS NULL ORDER BY date DESC, id DESC').all()
+    .map((q) => ({ id: q.id, number: q.number, party_id: q.party_id, party_name: names.get(q.party_id), date: q.date,
+      valid_until: q.valid_until, total: q.total, state: quoteState(q, today) }))
+    .filter((q) => ['draft', 'sent', 'accepted'].includes(q.state));
+  sides.trade.recent = invList.filter((i) => i.kind !== 'service').sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id)).slice(0, 6)
+    .map((i) => ({ id: i.id, kind: i.kind, number: i.number, party_id: i.party_id, party_name: names.get(i.party_id), date: i.date,
+      total: i.total, remaining: i.total - i.paid, status: invoiceStatus(i, today) }));
+  // balances brought over from before the app belong to neither side
+  sides.opening = {
+    receivable: sum(balances.filter((b) => b.opening_balance > 0), (b) => b.opening_balance),
+    payable: sum(balances.filter((b) => b.opening_balance < 0), (b) => -b.opening_balance),
+  };
+
   return { period: key, today, totals, contract_month: contractMonth, overdue, payables, cheques, chart, debtors, creditors,
-    partners: partnerPositions(allocations), recent };
+    partners: partnerPositions(allocations), recent, ...sides };
 }));
 
 // ---------- backup ----------
