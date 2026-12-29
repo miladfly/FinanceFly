@@ -78,7 +78,7 @@ launch() { # screen: open it and wait until the app says it is on screen
   [ -f "$DATA/Documents/ready-$1" ] || echo "shot timeout: $1" >>"$OUT/$1.err"
   sleep 2
 }
-SCREENS="${SCREENS:-home home-2 home-invoices home-invoices-2 home-invoices-3}"
+SCREENS="${SCREENS:-home-2 home-3 contracts-2 invoices-2}"
 for s in $SCREENS; do
   launch "$s"
   xcrun simctl io "$UDID" screenshot "$OUT/$s.png" >/dev/null 2>&1

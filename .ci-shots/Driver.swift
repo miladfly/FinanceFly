@@ -53,8 +53,8 @@ enum ScreenshotDriver {
                 UserDefaults.standard.set(screen.hasPrefix("home-invoices") ? "invoices" : "contracts", forKey: "dashboardView")
             }
             switch screen {
-            case "contracts": model.tab = .contracts
-            case "invoices": model.tab = .invoices
+            case "contracts", "contracts-2": model.tab = .contracts
+            case "invoices", "invoices-2": model.tab = .invoices
             case "more": model.tab = .more
             case "invoice": model.tab = .invoices; if let sale { model.open(.invoice(sale.id)) }
             case "quote":
