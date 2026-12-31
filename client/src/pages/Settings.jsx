@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, getServer, isNative, postNative, setToken, swiftApp } from '../api.js';
 import { useLookups } from '../App.jsx';
-import { Button, Card, Field, Input, PageHeader, Textarea, refreshAll, useConfirm, useToast } from '../components/ui.jsx';
+import { Button, Card, Field, Input, PageHeader, Textarea, refreshAll, useConfirm, useToast, Select } from '../components/ui.jsx';
 
 export default function Settings() {
   const { settings, reload } = useLookups();
@@ -76,7 +76,10 @@ export default function Settings() {
           <Field label="شعار / زمینه کاری" hint="زیر نام در سربرگ فاکتور"><Input value={v.tagline || ''} onChange={set('tagline')} placeholder="خدمات شبکه، سرور و تجهیزات IT" /></Field>
           <Field label="ایمیل"><Input className="input ltr" value={v.email || ''} onChange={set('email')} /></Field>
           <Field label="وب‌سایت"><Input className="input ltr" value={v.website || ''} onChange={set('website')} /></Field>
-          <Field label="واحد پول"><Input value={v.currency || ''} onChange={set('currency')} placeholder="تومان" /></Field>
+          <Field label="واحد پول" hint="فقط نام واحد عوض می‌شود؛ مبلغ‌های ثبت‌شده تبدیل نمی‌شوند">
+            <Select value={v.currency || 'تومان'} onChange={(currency) => setV({ ...v, currency })}
+              options={[...new Set(['تومان', 'ریال', 'دلار', v.currency || 'تومان'])].map((c) => ({ value: c, label: c }))} />
+          </Field>
           <Field label="تلفن"><Input className="input ltr" value={v.phone || ''} onChange={set('phone')} /></Field>
           <Field label="کد اقتصادی / شناسه ملی"><Input className="input ltr" value={v.economic_code || ''} onChange={set('economic_code')} /></Field>
           <Field label="آدرس" span={2}><Input value={v.address || ''} onChange={set('address')} /></Field>
