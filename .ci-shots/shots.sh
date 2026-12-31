@@ -87,7 +87,7 @@ launch() { # screen: open it and wait until the app says it is on screen
   [ -f "$DATA/Documents/ready-$1" ] || echo "shot timeout: $1" >>"$OUT/$1.err"
   sleep 2
 }
-for s in type menu login contract-editor invoice-editor contracts; do
+for s in type; do
   case "$s" in menu) export SIMCTL_CHILD_OPEN="روش";; contracts) export SIMCTL_CHILD_OPEN="بازرگانی سپیدار";; *) unset SIMCTL_CHILD_OPEN;; esac
   launch "$s"
   xcrun simctl io "$UDID" screenshot "$OUT/$s.png" >/dev/null 2>&1

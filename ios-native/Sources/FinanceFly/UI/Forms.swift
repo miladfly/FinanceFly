@@ -53,7 +53,7 @@ struct AmountBox: View {
         VStack(alignment: .leading, spacing: 4) {
             FieldBox(label: label) {
                 HStack {
-                    InputField(placeholder: "۰", text: $text, style: .title, keyboard: .numberPad)
+                    InputField(placeholder: "۰", text: $text, style: .title, keyboard: .numberPad, format: Fmt.grouped)
                     Text(model.currency).ff(.footnote).foregroundStyle(Theme.muted)
                 }
             }
@@ -65,8 +65,6 @@ struct AmountBox: View {
         .onChange(of: value) { _, v in if Fmt.parseNumber(text) != v { sync(v) } }
         .onChange(of: text) { _, new in
             let n = Fmt.parseNumber(new)
-            let formatted = new.isEmpty ? "" : Fmt.money(n)
-            if formatted != new { text = formatted }
             if n != value { value = n }
         }
     }

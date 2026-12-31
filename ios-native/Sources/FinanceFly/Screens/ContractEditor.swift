@@ -227,7 +227,7 @@ struct ShareFields: View {
             .frame(width: 100)
             box {
                 InputField(placeholder: total > 0 ? "مبلغ سهم" : "اول مبلغ قرارداد", text: $amountText, style: .subheadline,
-                           keyboard: .numberPad, onFocus: { setFocus(.amount, $0) })
+                           keyboard: .numberPad, format: Fmt.grouped, onFocus: { setFocus(.amount, $0) })
                     .disabled(total <= 0)
             }
         }
@@ -240,10 +240,7 @@ struct ShareFields: View {
         }
         .onChange(of: amountText) { _, v in
             guard focus == .amount else { return }
-            let n = Fmt.parseNumber(v)
-            let formatted = v.isEmpty ? "" : Fmt.money(n)
-            if formatted != v { amountText = formatted }
-            onAmount(n)
+            onAmount(Fmt.parseNumber(v))
         }
     }
 

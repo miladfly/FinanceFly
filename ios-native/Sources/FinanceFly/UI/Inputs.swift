@@ -26,6 +26,8 @@ struct InputField: UIViewRepresentable {
     var secure = false
     var autocorrect = true
     var returnKey: UIReturnKeyType = .done
+    /// Rewrites what was typed before anyone else sees it, e.g. to group digits.
+    var format: ((String) -> String)? = nil
     var onFocus: ((Bool) -> Void)? = nil
     var onSubmit: (() -> Void)? = nil
 
@@ -71,7 +73,14 @@ struct InputField: UIViewRepresentable {
         var parent: InputField
         init(_ parent: InputField) { self.parent = parent }
 
-        @objc func changed(_ field: UITextField) { parent.text = field.text ?? "" }
+        @objc func changed(_ field: UITextField) {
+            var typed = field.text ?? ""
+            if let format = parent.format {
+                typed = format(typed)
+                if field.text != typed { field.text = typed }
+            }
+            parent.text = typed
+        }
         func textFieldDidBeginEditing(_ field: UITextField) { parent.onFocus?(true) }
         func textFieldDidEndEditing(_ field: UITextField) { parent.onFocus?(false) }
         func textFieldShouldReturn(_ field: UITextField) -> Bool {
