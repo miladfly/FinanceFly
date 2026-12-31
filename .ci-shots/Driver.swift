@@ -48,29 +48,22 @@ enum ScreenshotDriver {
         return out
     }
 
-    private static func dump(_ screen: String) {
-        var lines: [String] = []
-        func walk(_ v: UIView, _ depth: Int) {
-            let t = v.layer.transform
-            let s = v.layer.sublayerTransform
-            var line = String(repeating: " ", count: depth) + String(describing: Swift.type(of: v))
-            line += " dir=\(v.effectiveUserInterfaceLayoutDirection.rawValue) sem=\(v.semanticContentAttribute.rawValue)"
-            if t.m11 != 1 || s.m11 != 1 { line += " FLIP t=\(t.m11) sub=\(s.m11)" }
-            if let f = v as? UITextField { line += " text=[\(f.text ?? "")] frame=\(f.frame) align=\(f.textAlignment.rawValue) color=\(String(describing: f.textColor)) font=\(f.font?.fontName ?? "")" }
-            lines.append(line)
-            v.subviews.forEach { walk($0, depth + 1) }
+    private static func typeInto(_ field: UITextField, _ text: String) async {
+        field.becomeFirstResponder()
+        for ch in text {
+            field.insertText(String(ch))
+            try? await Task.sleep(nanoseconds: 120_000_000)
         }
-        windows.forEach { walk($0, 0) }
-        // flipped views and text fields first, then the whole tree
-        let key = lines.filter { $0.contains("FLIP") || $0.contains("text=[") }
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        try? (key + ["----"] + lines).joined(separator: "\n").write(to: docs.appendingPathComponent("dump-\(screen).txt"), atomically: true, encoding: .utf8)
+        print("shot field: [\(field.text ?? "")]")
     }
 
     private static func open(_ screen: String, _ server: String, _ model: AppModel) async {
         if screen == "login" {
             TokenStore.delete(server: server)
             model.connect(to: server)
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if let user = all(UITextField.self).first(where: { !$0.isSecureTextEntry }) { await typeInto(user, "demo") }
+            if let pass = all(UITextField.self).first(where: { $0.isSecureTextEntry }) { await typeInto(pass, "secret123") }
             return
         }
         if model.server != server { model.connect(to: server) }
@@ -85,29 +78,16 @@ enum ScreenshotDriver {
             if screen.hasPrefix("home") {
                 UserDefaults.standard.set(screen.hasPrefix("home-invoices") ? "invoices" : "contracts", forKey: "dashboardView")
             }
-            if screen.hasPrefix("menu") || screen.hasPrefix("type") {
+            if screen == "type" {
                 model.sheet = .payment(PaymentSeed(direction: "in", partyId: sepidar?.id))
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
-                if screen.hasPrefix("type") {
-                    if let field = all(UITextField.self).first(where: { $0.keyboardType == .numberPad }) {
-                        field.becomeFirstResponder()
-                        for ch in "15000000" {
-                            field.insertText(String(ch))
-                            try? await Task.sleep(nanoseconds: 150_000_000)
-                        }
-                    } else { print("shot: no amount field") }
-                } else {
-                    let menus = all(UIControl.self).filter { $0.isContextMenuInteractionEnabled }
-                    print("shot: menus \(menus.count) \(menus.map { String(describing: Swift.type(of: $0)) })")
-                    if let c = menus.last {
-                        if let b = c as? UIButton, #available(iOS 17.4, *) { b.performPrimaryAction() }
-                        else if let i = c.contextMenuInteraction {
-                            i.perform(NSSelectorFromString("_presentMenuAtLocation:"), with: NSValue(cgPoint: CGPoint(x: 10, y: 10)))
-                        }
-                    }
-                }
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
-                dump(screen)
+                let fields = all(UITextField.self)
+                if let note = fields.first(where: { $0.keyboardType == .default && !$0.isSecureTextEntry }) { await typeInto(note, "کد ۱۲۳ ABC") }
+                if let amount = fields.first(where: { $0.keyboardType == .numberPad }) { await typeInto(amount, "15000000") }
+                return
+            }
+            if screen == "menu" {
+                model.sheet = .payment(PaymentSeed(direction: "in", partyId: sepidar?.id))
                 return
             }
             switch screen {

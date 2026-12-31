@@ -40,6 +40,17 @@ struct SettingsScreen: View {
         if !ready { form = model.settings; ready = true }
     }
 
+    private var currencyPicker: some View {
+        let current = form.currency?.isEmpty == false ? form.currency! : "تومان"
+        var units = ["تومان", "ریال", "دلار"]
+        if !units.contains(current) { units.append(current) }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("واحد پول").ff(.subheadline, .semibold).foregroundStyle(Theme.muted)
+            Segmented(options: units.map { ($0, $0) }, selection: Binding(get: { current }, set: { form.currency = $0 }))
+            Text("فقط نام واحد عوض می‌شود؛ مبلغ‌های ثبت‌شده تبدیل نمی‌شوند.").ff(.caption).foregroundStyle(Theme.muted)
+        }
+    }
+
     // MARK: business
 
     private var business: some View {
@@ -53,7 +64,7 @@ struct SettingsScreen: View {
             TextBox(label: "شعار / زمینه کاری", text: field(\.tagline), placeholder: "خدمات شبکه، سرور و تجهیزات IT")
             TextBox(label: "ایمیل", text: field(\.email), keyboard: .emailAddress)
             TextBox(label: "وب‌سایت", text: field(\.website), keyboard: .URL)
-            TextBox(label: "واحد پول", text: field(\.currency), placeholder: "تومان")
+            currencyPicker
             TextBox(label: "تلفن", text: field(\.phone), keyboard: .phonePad)
             TextBox(label: "کد اقتصادی / شناسه ملی", text: field(\.economicCode), keyboard: .numbersAndPunctuation)
             TextBox(label: "آدرس", text: field(\.address), lines: 2)

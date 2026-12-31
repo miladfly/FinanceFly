@@ -140,11 +140,9 @@ struct ContractEditor: View {
         return VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Circle().fill(Color(web: model.partner(share.partnerId)?.color)).frame(width: 10, height: 10)
-                Menu {
-                    ForEach(model.partners) { p in
-                        Button(p.name) { if shares.indices.contains(i) { shares[i].partnerId = p.id } }
-                    }
-                } label: {
+                ChoiceMenu(title: "شریک", choices: model.partners.map { p in
+                    Choice(title: p.name, checked: p.id == share.partnerId) { if shares.indices.contains(i) { shares[i].partnerId = p.id } }
+                }) {
                     HStack(spacing: 4) {
                         Text(model.partner(share.partnerId)?.name ?? "انتخاب شریک").ff(.subheadline, .semibold).foregroundStyle(Theme.ink)
                         Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Theme.muted)
@@ -215,23 +213,21 @@ struct ShareFields: View {
     let onAmount: (Double) -> Void
     @State private var percentText = ""
     @State private var amountText = ""
-    @FocusState private var focus: Field?
+    @State private var focus: Field?
 
     private enum Field { case percent, amount }
 
     var body: some View {
         HStack(spacing: 8) {
             box {
-                TextField("۰", text: $percentText)
-                    .keyboardType(.decimalPad)
-                    .focused($focus, equals: .percent)
+                InputField(placeholder: "۰", text: $percentText, style: .subheadline, keyboard: .decimalPad,
+                           onFocus: { setFocus(.percent, $0) })
                 Text("٪").foregroundStyle(Theme.muted)
             }
             .frame(width: 100)
             box {
-                TextField(total > 0 ? "مبلغ سهم" : "اول مبلغ قرارداد", text: $amountText)
-                    .keyboardType(.numberPad)
-                    .focused($focus, equals: .amount)
+                InputField(placeholder: total > 0 ? "مبلغ سهم" : "اول مبلغ قرارداد", text: $amountText, style: .subheadline,
+                           keyboard: .numberPad, onFocus: { setFocus(.amount, $0) })
                     .disabled(total <= 0)
             }
         }
@@ -249,6 +245,10 @@ struct ShareFields: View {
             if formatted != v { amountText = formatted }
             onAmount(n)
         }
+    }
+
+    private func setFocus(_ field: Field, _ on: Bool) {
+        if on { focus = field } else if focus == field { focus = nil }
     }
 
     /// Fields that are not being typed in follow the values.

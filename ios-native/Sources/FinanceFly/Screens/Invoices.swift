@@ -33,11 +33,11 @@ struct InvoicesScreen: View {
             Text("فاکتورها").ff(.title2, .bold).foregroundStyle(Theme.ink)
             Spacer()
             Button("پیش‌فاکتورها") { model.open(.quotes) }.buttonStyle(SoftButtonStyle())
-            Menu {
-                Button { model.sheet = .invoice(InvoiceSeed(kind: "sale")) } label: { Label("فاکتور فروش", systemImage: "cart") }
-                Button { model.sheet = .invoice(InvoiceSeed(kind: "purchase")) } label: { Label("فاکتور خرید", systemImage: "shippingbox") }
-                Button { model.sheet = .invoice(InvoiceSeed(kind: "service")) } label: { Label("صورتحساب خدمات", systemImage: "wrench.and.screwdriver") }
-            } label: {
+            ChoiceMenu(title: "فاکتور جدید", choices: [
+                Choice(title: "فاکتور فروش", icon: "cart") { model.sheet = .invoice(InvoiceSeed(kind: "sale")) },
+                Choice(title: "فاکتور خرید", icon: "shippingbox") { model.sheet = .invoice(InvoiceSeed(kind: "purchase")) },
+                Choice(title: "صورتحساب خدمات", icon: "wrench.and.screwdriver") { model.sheet = .invoice(InvoiceSeed(kind: "service")) },
+            ]) {
                 Label("جدید", systemImage: "plus")
                     .ff(.subheadline, .semibold)
                     .padding(.horizontal, 13)
@@ -71,15 +71,9 @@ struct InvoicesScreen: View {
         stats(rows)
         HStack(spacing: 8) {
             SearchBox(text: $query, placeholder: "شماره، نام، قرارداد...")
-            Menu {
-                ForEach(Self.statusOptions, id: \.0) { option in
-                    Button {
-                        status = option.0
-                    } label: {
-                        if option.0 == status { Label(option.1, systemImage: "checkmark") } else { Text(option.1) }
-                    }
-                }
-            } label: {
+            ChoiceMenu(title: "فیلتر وضعیت", choices: Self.statusOptions.map { option in
+                Choice(title: option.1, checked: option.0 == status) { status = option.0 }
+            }) {
                 Image(systemName: status.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     .font(.title2)
                     .frame(width: 42, height: 42)

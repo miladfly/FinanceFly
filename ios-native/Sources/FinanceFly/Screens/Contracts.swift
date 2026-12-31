@@ -112,10 +112,10 @@ struct ContractsScreen: View {
                     Text(c.title).ff(.caption).foregroundStyle(Theme.muted)
                 }
             }
-            Menu {
-                Button { model.sheet = .contract(c, partyId: nil) } label: { Label("ویرایش", systemImage: "pencil") }
-                Button(role: .destructive) { remove(c) } label: { Label("حذف یا توقف", systemImage: "trash") }
-            } label: {
+            ChoiceMenu(title: c.partyName ?? "قرارداد", choices: [
+                Choice(title: "ویرایش", icon: "pencil") { model.sheet = .contract(c, partyId: nil) },
+                Choice(title: "حذف یا توقف", icon: "trash", destructive: true) { remove(c) },
+            ]) {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.bold))
                     .frame(width: 38, height: 34)

@@ -21,6 +21,15 @@ node .ci-shots/seed.mjs >"$OUT/seed.log" 2>&1 || { note seed "$(tail -c 3000 "$O
 # the app, with the screenshot driver patched in
 cp -R ios-native/Sources "$OUT/src/"
 cp .ci-shots/Driver.swift "$OUT/src/"
+# CI only: let a launch variable open one chooser
+python3 - "$OUT/src/Sources/FinanceFly/UI/Inputs.swift" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+a = '.buttonStyle(.borderless)'
+assert a in s
+open(p, 'w').write(s.replace(a, a + '\n        .task { try? await Task.sleep(nanoseconds: 2_000_000_000); if ProcessInfo.processInfo.environment["OPEN"] == title { open = true } }'))
+PY
 python3 - "$OUT/src/Sources/FinanceFly/App/FinanceFlyApp.swift" <<'PY'
 import sys
 p = sys.argv[1]
@@ -78,12 +87,11 @@ launch() { # screen: open it and wait until the app says it is on screen
   [ -f "$DATA/Documents/ready-$1" ] || echo "shot timeout: $1" >>"$OUT/$1.err"
   sleep 2
 }
-for s in menu type menu-lang type-lang; do
-  case "$s" in *-lang) LANG_ARGS="-AppleLanguages (fa) -AppleLocale fa_IR";; *) LANG_ARGS="";; esac
+for s in type menu login contract-editor invoice-editor contracts; do
+  case "$s" in menu) export SIMCTL_CHILD_OPEN="روش";; contracts) export SIMCTL_CHILD_OPEN="بازرگانی سپیدار";; *) unset SIMCTL_CHILD_OPEN;; esac
   launch "$s"
   xcrun simctl io "$UDID" screenshot "$OUT/$s.png" >/dev/null 2>&1
   send "$s" "$OUT/$s.png"
-  head -c 60000 "$DATA/Documents/dump-$s.txt" > "$OUT/dump"; echo "$s" > "$OUT/note"; report "shots-note-dump-$s" "dump-$s" "$OUT/note" "$OUT/dump"
 done
 note log "$(cat "$OUT"/*.out "$OUT"/*.err 2>/dev/null | grep -iE 'shot|fatal|crash|error' | head -c 4000)"
 note crashes "$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | head -20)"

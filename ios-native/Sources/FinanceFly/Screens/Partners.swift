@@ -79,12 +79,8 @@ struct PartnersScreen: View {
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Menu {
-                    Button { model.sheet = .partner(p) } label: { Label("ویرایش", systemImage: "pencil") }
-                    if !p.isMe {
-                        Button(role: .destructive) { removingPartner = p } label: { Label("حذف", systemImage: "trash") }
-                    }
-                } label: {
+                ChoiceMenu(title: p.name, choices: [Choice(title: "ویرایش", icon: "pencil") { model.sheet = .partner(p) }]
+                    + (p.isMe ? [] : [Choice(title: "حذف", icon: "trash", destructive: true) { removingPartner = p }])) {
                     Image(systemName: "ellipsis").font(.body.weight(.bold)).frame(width: 32, height: 32)
                 }
                 .accessibilityLabel("گزینه‌ها")

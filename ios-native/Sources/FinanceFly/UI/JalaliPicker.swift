@@ -50,14 +50,10 @@ struct JalaliPickerSheet: View {
         HStack(spacing: 10) {
             navButton("chevron.backward", "ماه قبل") { step(-1) }
             Spacer()
-            Menu {
-                ForEach(1...12, id: \.self) { m in Button(Jalali.months[m - 1]) { month = m } }
-            } label: {
+            ChoiceMenu(title: "ماه", choices: (1...12).map { m in Choice(title: Jalali.months[m - 1], checked: m == month) { month = m } }) {
                 Text(Jalali.months[month - 1]).ff(.title3, .bold).foregroundStyle(Theme.ink)
             }
-            Menu {
-                ForEach(yearRange, id: \.self) { y in Button(Fmt.fa(y)) { year = y } }
-            } label: {
+            ChoiceMenu(title: "سال", choices: yearRange.map { y in Choice(title: Fmt.fa(y), checked: y == year) { year = y } }) {
                 Text(Fmt.fa(year)).ff(.title3, .bold).foregroundStyle(Theme.accent)
             }
             Spacer()

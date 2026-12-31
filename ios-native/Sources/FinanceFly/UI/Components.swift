@@ -245,7 +245,7 @@ struct SearchBox: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
-            TextField(placeholder, text: $text).ff(.body).submitLabel(.search)
+            InputField(placeholder: placeholder, text: $text, returnKey: .search)
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }
                     .accessibilityLabel("پاک کردن")

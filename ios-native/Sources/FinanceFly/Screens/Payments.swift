@@ -53,10 +53,8 @@ struct PaymentsScreen: View {
         stats(rows)
         HStack(spacing: 8) {
             SearchBox(text: $query)
-            Menu {
-                Button("همه حساب‌ها") { partner = 0 }
-                ForEach(model.partners) { p in Button("حساب \(p.name)") { partner = p.id } }
-            } label: {
+            ChoiceMenu(title: "حساب", choices: [Choice(title: "همه حساب‌ها", checked: partner == 0) { partner = 0 }]
+                + model.partners.map { p in Choice(title: "حساب \(p.name)", checked: partner == p.id) { partner = p.id } }) {
                 Label(partner == 0 ? "همه" : (model.partner(partner)?.name ?? ""), systemImage: "creditcard")
                     .ff(.footnote, .semibold)
                     .lineLimit(1)
@@ -133,10 +131,10 @@ struct PaymentRow: View {
                 Spacer(minLength: 4)
                 Text(Fmt.money(p.amount)).ff(.subheadline, .bold).foregroundStyle(p.bounced ? Theme.muted : color)
                     .strikethrough(p.bounced)
-                Menu {
-                    Button(action: onEdit) { Label("ویرایش", systemImage: "pencil") }
-                    Button(role: .destructive, action: onDelete) { Label("حذف", systemImage: "trash") }
-                } label: {
+                ChoiceMenu(title: p.partyName ?? "تراکنش", choices: [
+                    Choice(title: "ویرایش", icon: "pencil", action: onEdit),
+                    Choice(title: "حذف", icon: "trash", destructive: true, action: onDelete),
+                ]) {
                     Image(systemName: "ellipsis").font(.body.weight(.bold)).frame(width: 30, height: 30)
                 }
                 .accessibilityLabel("گزینه‌ها")

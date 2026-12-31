@@ -31,14 +31,11 @@ struct TextBox: View {
     var body: some View {
         FieldBox(label: label) {
             if secure {
-                SecureField(placeholder, text: $text)
+                InputField(placeholder: placeholder, text: $text, secure: true)
             } else if lines > 1 {
-                TextField(placeholder, text: $text, axis: .vertical).lineLimit(lines...(lines + 4))
+                InputArea(placeholder: placeholder, text: $text, lines: lines)
             } else {
-                TextField(placeholder, text: $text)
-                    .keyboardType(keyboard)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled(keyboard != .default)
+                InputField(placeholder: placeholder, text: $text, keyboard: keyboard, autocorrect: keyboard == .default)
             }
         }
     }
@@ -56,9 +53,7 @@ struct AmountBox: View {
         VStack(alignment: .leading, spacing: 4) {
             FieldBox(label: label) {
                 HStack {
-                    TextField("۰", text: $text)
-                        .keyboardType(.numberPad)
-                        .ff(.title3, .bold)
+                    InputField(placeholder: "۰", text: $text, style: .title, keyboard: .numberPad)
                     Text(model.currency).ff(.footnote).foregroundStyle(Theme.muted)
                 }
             }
@@ -85,12 +80,12 @@ struct NumberBox: View {
     @Binding var value: Double
     var suffix = ""
     @State private var text = ""
-    @FocusState private var focused: Bool
+    @State private var focused = false
 
     var body: some View {
         FieldBox(label: label) {
             HStack {
-                TextField("۰", text: $text).keyboardType(.decimalPad).focused($focused)
+                InputField(placeholder: "۰", text: $text, keyboard: .decimalPad, onFocus: { focused = $0 })
                 if !suffix.isEmpty { Text(suffix).ff(.footnote).foregroundStyle(Theme.muted) }
             }
         }
@@ -139,21 +134,14 @@ struct MenuRow<T: Hashable>: View {
 
     var body: some View {
         FieldBox(label: label) {
-            Menu {
-                ForEach(options.indices, id: \.self) { i in
-                    Button {
-                        selection = options[i].0
-                    } label: {
-                        if options[i].0 == selection { Label(options[i].1, systemImage: "checkmark") } else { Text(options[i].1) }
-                    }
-                }
-            } label: {
+            ChoiceMenu(title: label, choices: options.map { option in
+                Choice(title: option.1, checked: option.0 == selection) { selection = option.0 }
+            }) {
                 HStack {
                     Text(options.first { $0.0 == selection }?.1 ?? "انتخاب کنید").foregroundStyle(Theme.ink)
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
                 }
-                .contentShape(Rectangle())
             }
         }
     }
@@ -329,10 +317,6 @@ struct FormSheet<Content: View>: View {
                 ToolbarItem(placement: .cancellationAction) { Button("انصراف") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("ذخیره", action: onSave).disabled(busy || !canSave)
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("بستن کیبورد") { hideKeyboard() }
                 }
             }
         }

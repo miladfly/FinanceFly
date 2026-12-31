@@ -48,12 +48,8 @@ struct ServerSetupView: View {
                 AuthHeader(title: "اتصال به سرور",
                            text: "آدرس سایتی را وارد کنید که FinanceFly روی آن نصب شده است. فقط یک بار لازم است.")
                 FieldBox(label: "آدرس سرور", hint: "مثلاً finance.example.com — یا برای تست در شبکه خانه: http://192.168.1.10:3000") {
-                    TextField("finance.example.com", text: $address)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .onSubmit { Task { await connect() } }
+                    InputField(placeholder: "finance.example.com", text: $address, keyboard: .URL, returnKey: .go,
+                               onSubmit: { Task { await connect() } })
                 }
                 if let error { ErrorBanner(error) }
                 Button {
