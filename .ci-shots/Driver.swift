@@ -100,7 +100,7 @@ enum ScreenshotDriver {
                     let menus = all(UIControl.self).filter { $0.isContextMenuInteractionEnabled }
                     print("shot: menus \(menus.count) \(menus.map { String(describing: Swift.type(of: $0)) })")
                     if let c = menus.last {
-                        if let b = c as? UIButton { b.performPrimaryAction() }
+                        if let b = c as? UIButton, #available(iOS 17.4, *) { b.performPrimaryAction() }
                         else if let i = c.contextMenuInteraction {
                             i.perform(NSSelectorFromString("_presentMenuAtLocation:"), with: NSValue(cgPoint: CGPoint(x: 10, y: 10)))
                         }
