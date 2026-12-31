@@ -82,7 +82,7 @@ DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
 launch() { # screen: open it and wait until the app says it is on screen
   rm -f "$DATA/Documents/ready-$1"
   SIMCTL_CHILD_SHOT="$1" SIMCTL_CHILD_SERVER=http://127.0.0.1:3999 \
-    xcrun simctl launch --terminate-running-process --stdout="$PWD/$OUT/$1.out" --stderr="$PWD/$OUT/$1.err" "$UDID" "$BID" $LANG_ARGS >/dev/null 2>&1
+    xcrun simctl launch --terminate-running-process --stdout="$PWD/$OUT/$1.out" --stderr="$PWD/$OUT/$1.err" "$UDID" "$BID" >/dev/null 2>&1
   for i in $(seq 1 90); do [ -f "$DATA/Documents/ready-$1" ] && break; sleep 1; done
   [ -f "$DATA/Documents/ready-$1" ] || echo "shot timeout: $1" >>"$OUT/$1.err"
   sleep 2
