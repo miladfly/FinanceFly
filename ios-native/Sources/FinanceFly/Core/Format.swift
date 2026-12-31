@@ -34,10 +34,10 @@ enum Fmt {
         return (n < 0 ? "-" : "") + out
     }
 
-    /// ۱۱۰,۰۰۰,۰۰۰
     /// What was typed into an amount field, with thousands separators.
     static func grouped(_ typed: String) -> String { typed.isEmpty ? "" : money(parseNumber(typed)) }
 
+    /// ۱۱۰,۰۰۰,۰۰۰
     static func money(_ v: Double?) -> String {
         guard let v, v.isFinite else { return "—" }
         return fa(grouped(Int(v.rounded())))
